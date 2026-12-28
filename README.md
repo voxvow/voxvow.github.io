@@ -14,6 +14,7 @@ conforming to the [Worldwide Agentic Web MVP specification](https://github.com/c
 - Creator: `https://voxvow.github.io/`
 - Brand campaign desk: `https://voxvow.github.io/brand/`
 - Developer console (demo-only gate): `https://voxvow.github.io/dev/`
+- Tests: 27 creator + 11 brand + 5 dev + 5 voice kit = 48 green.
 
 ## What is here
 
@@ -99,9 +100,9 @@ where feasible.
 1. [x] Creator site: page + actions + two-agent network + tests
 2. [x] `voxvow-voice` kit integration
 3. [x] Brand peer site (`/brand/`) + bridge linking + cross-site checks
-4. [ ] Spec §6 interoperability demos (private-context + failure paths)
+4. [x] Spec §6 interoperability proofs (private-context + failure paths)
 5. [x] Public HTTPS hosting on GitHub Pages (automatic CORS)
-6. [ ] Community: Agentic Websites directory listing; publish the voice kit
+6. [ ] Community: Agentic Websites directory listing; publish the voice kit (in progress)
 
 ## License
 
