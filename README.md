@@ -111,3 +111,58 @@ Apache-2.0 — Copyright 2026 Siddhant Kumar. See [LICENSE](LICENSE).
 ## Sponsor
 
 If this project helps you, consider [sponsoring on GitHub](https://github.com/sponsors/sid200ok).
+
+---
+
+## About the author
+
+**SIDDHANT KUMAR — Full-Stack Developer**
++91 8095875948 | stjl093@gmail.com | Bihar, India (remote-first)
+GitHub: https://github.com/sid200ok | LinkedIn: https://linkedin.com/in/sid200ok | Portfolio: https://sid200ok.github.io
+Available immediately for global remote roles | Full-time (up to 40+ hours/week)
+
+### Open to global remote roles
+- **Software Engineering** — Full-Stack / Backend / Frontend / Software / Python / API-Web / Systems & Embedded (C/C++)
+- **AI & Automation** — AI System / Chat+Voice-AI Bot / AI-ML / AI Pipeline / LLM Application / Conversational-Voice / AI Agent & RAG / Speech (ASR/TTS) / Automation
+- **AI Trainer** — Model Trainer / Evaluator / LLM Response Rater (RLHF) / Coding AI Trainer & Code Reviewer / AI Red-Teaming & Safety
+- **VoIP & Telecom** — VoIP / Asterisk-Kamailio / SIP-Telephony / WebRTC / IVR-Contact-Centre / Voice NOC / Telecom Support
+- **Infrastructure & DevOps** — DevOps-Platform / SRE / Cloud / Linux SysAdmin / Network / Build-Release Automation
+- **Security** — Security / DevSecOps / Application Security / Penetration Tester
+- **Operations & Support** — Technical Support (L1–L3) / Application Support / Desktop / Helpdesk / Solutions-Customer Engineer
+
+### Professional summary
+Full-stack engineer who builds, deploys and runs whole products on Linux — from SIP packets and .pcap captures at the bottom to React frontends and Stripe billing at the top. Career began Feb 2021 in enterprise technical support, deepened over 3 yrs 8 mo on carrier-grade telephony switches at TELUS Digital, and since May 2025 an independent contractor delivering production systems for clients in Switzerland, Germany and India on AWS, Hetzner Cloud and bare-metal Linux. I take products alone from an empty server to live internet traffic and stay accountable after launch. Published researcher and active open-source builder.
+
+### What I cover
+- **DevOps** — Docker/Compose, Kubernetes (K3s), Terraform, Ansible; GitHub Actions (self-hosted runners) & GitLab CI; Nginx, systemd, Prometheus/Grafana, Cloudflare Tunnel; AWS (EC2/S3/Lambda/VPC), Hetzner.
+- **Coding** — Python (primary), JS/TS, Java, Go, C/C++, Bash, SQL, assembly; test-driven (pytest, xUnit, Playwright).
+- **Backend** — FastAPI, Django/DRF/Channels, Flask, NestJS, Node/Express, Spring Boot; REST/WebSocket, Celery/BullMQ, durable workers; PostgreSQL/MySQL/MongoDB/Redis/Elasticsearch/Supabase; Prisma/Drizzle.
+- **Frontend** — React 18, Next.js 14, Vue, strict TS, Tailwind, Radix, HTMX/Alpine, Leaflet, installable PWAs.
+- **AI/ML & Voice** — real-time voice agents (Asterisk AudioSocket, WebRTC, Pipecat, LiveKit, NVIDIA Riva/NIM); speech pipelines (FFmpeg→Silero VAD→Whisper); RAG; local LLM + LoRA (PyTorch); classical ML (LightGBM/scikit-learn); model evaluation; end-to-end ML pipelines.
+- **AI-assisted engineering** — daily power user of AI coding agents and LLMs (NVIDIA NIM/Nemotron, Qwen, OpenAI, local models) with ReAct loops, Tree-sitter indexing and semantic caching.
+- **VoIP** — Asterisk, Kamailio, SIP/ISUP, RTP/RTCP, trunking, multilingual IVR, Python AGI, Wireshark/.pcap; 3 yrs 8 mo on GTD-5/DMS-100.
+- **Security** — OWASP Top 10 attack/defense, WebAuthn+2FA, CSRF/SSRF/path-traversal defense, RLS, AES-256-GCM, scrypt/PBKDF2/SHA-256, gitleaks; Cisco Intro to Cybersecurity.
+- **SysAdmin** — Ubuntu/RHEL bare-metal & cloud, systemd, WSL2, encrypted backups with proven restore, memory-pressure protection (MPS daemon).
+- **Bash/automation** — installers, lifecycle CLIs, systemd units, release scripts, backup/restore, CI gates; Kamailio/Nginx load balancing, LiteLLM failover, token-bucket rate limiting.
+
+### Experience (highlights)
+- **Independent Freelance Contractor** (May 2025–present): solo zero-to-production delivery for international clients.
+- **VoIP AI Integration Engineer — Basal Analytics (desible.ai), India** (Dec 2025): Asterisk AudioSocket + Python WebSocket bridge to a voice-AI engine on AWS EC2.
+- **AI Backend Developer — Raiva, Germany** (Oct 2025–Jan 2026): document-intelligence portal (semantic search + Whisper + grounded chat) on Hetzner.
+- **VoIP Engineer — Lancelot Technology** (Aug–Sep 2025): dual-server Asterisk+Kamailio, admin panel, multilingual IVR.
+- **VoIP & PBX Engineer — IWALINK SA, Switzerland** (May–Jun 2025): Asterisk PBX from scratch, Bash/Python AGI automation.
+- **Network Associate — TELUS Digital, Canada** (Jan 2022–Aug 2025): GTD-5/DMS-100 programming, SIP/ISUP fault isolation, RCA + B2B communication.
+- **Technical Support Advisor I — Concentrix** (Feb–Oct 2021): hardware/OS diagnostics, remote support, SAP/MSD 365.
+
+### Research, education & internships
+- **Publication:** "Intelligent Line Follower Robot using MSP430G2ET for Industrial Applications," Helix vol.10(2), Apr 2020, DOI 10.29042/2020-10-2-232-237; presented at AICTE-sponsored ISCCS 2019.
+- **B.E. ECE** — VTU Belagavi (2020); 12th (BSEB, 2015); 10th (CBSE, 2013).
+- **Internships:** Renesas RL78 (SM Electronic Technologies, 2020); C & Embedded (Acharya Institute, 2017).
+
+### Selected projects (github.com/sid200ok)
+Veda (voice-AI/WebRTC infra) · Sasyashri (multi-tenant agri marketplace, WebAuthn+RAG) · OminiVoice (WebRTC voice-agent workbench, Stripe) · TranStream (local-first transcription, 62-assertion API suite) · MyCode (agentic coding CLI) · Agent API proxy (Go→NVIDIA NIM, failover) · PBX-Platform (12 microservices) · VahiNav (P2P delivery/rideshare PWAs) · Dirmile (weather-aware routing, 168 tests) · Portrox (portfolio engine powering sid200ok.github.io) · Pagez (creator PWA) · Spotter Freight ML · MPS (Linux memory-protection daemon) · Zero2Hero (10-production-build curriculum).
+
+### Certifications
+Generative AI + LLM App Development (Udemy, 2024); Introduction to Cybersecurity (Cisco, 2024); Cisco Packet Tracer; Duke/Coursera C & networking; Google IT Support; plus Forage job simulations (CommBank, Walmart, Blackbird). Full list verifiable on LinkedIn.
+
+*Full CV, employment and certificates: https://sid200ok.github.io · https://linkedin.com/in/sid200ok · stjl093@gmail.com*
