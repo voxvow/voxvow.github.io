@@ -2,6 +2,7 @@
 node_modules/
 dist/
 coverage/
+*.tgz
 
 # Reference clone (fetch separately; see README)
 vendor/
