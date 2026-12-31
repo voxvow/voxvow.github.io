@@ -11,7 +11,7 @@
     "./vault": "./vault.mjs",
     "./ui": "./ui.mjs"
   },
-  "files": ["providers.mjs", "vault.mjs", "engine.mjs", "ui.mjs", "index.mjs"],
+  "files": ["providers.mjs", "vault.mjs", "engine.mjs", "ui.mjs", "index.mjs", "LICENSE", "README.md"],
   "scripts": { "test": "node --test tests/*.test.mjs" },
   "keywords": ["agentic-web", "byok", "nvidia", "llm", "browser", "dependency-free"],
   "author": "Siddhant Kumar",

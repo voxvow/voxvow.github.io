@@ -9,7 +9,7 @@
     "./auth": "./auth.mjs",
     "./shell": "./shell.mjs"
   },
-  "files": ["auth.mjs", "shell.mjs", "index.mjs"],
+  "files": ["auth.mjs", "shell.mjs", "index.mjs", "LICENSE", "README.md"],
   "scripts": { "test": "node --test tests/*.test.mjs" },
   "keywords": ["agentic-web", "shell", "navbar", "mobile", "accessibility", "dependency-free"],
   "author": "Siddhant Kumar",
