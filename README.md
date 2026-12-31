@@ -24,6 +24,8 @@ conforming to the [Worldwide Agentic Web MVP specification](https://github.com/c
 | `sites/brand/` | Peer campaign desk. Calls the creator's network by URL after explicit visitor consent; the peer network runs locally in the caller's browser. |
 | `sites/dev/` | Developer console: Agent Network, Actions, Logs, Settings. Client-side, demo-only auth gate (clearly labeled, not real security). |
 | `packages/voxvow-voice/` | Reusable, dependency-free Web Speech kit (hi-IN / en-IN): STT, TTS, ARIA live regions, typing fallback. Voice proposes; the human confirms irreversible actions. |
+| `packages/voxvow-providers/` | BYOK provider panel: NVIDIA-first model catalog + silent tester; the key stays in the browser. |
+| `packages/voxvow-shell/` | Production navbar and hero, demo login/register (labeled not-real-security), mobile drawer. |
 | `tools/voxvow` | Local process manager: dynamic free ports, linked sites, logs, autostart. |
 | `requirements.txt` | Optional dev-only tooling note (the app has no Python runtime dependency). |
 
@@ -74,6 +76,8 @@ node --test "sites/creator/tests/*.test.mjs"
 node --test "sites/brand/tests/*.test.mjs"
 node --test "sites/dev/tests/*.test.mjs"
 node --test "packages/voxvow-voice/tests/*.test.mjs"
+node --test "packages/voxvow-providers/tests/*.test.mjs"
+node --test "packages/voxvow-shell/tests/*.test.mjs"
 ```
 
 Use an API key with a low spending limit for local demos.

@@ -1,5 +1,6 @@
-// Settings panel v7: NVIDIA-focused, mounts inside #assistant (or dev Settings).
-// v7: placeholder carries no literal port (dynamic-ports rule); read .dev/nvidia-relay.url.
+// Settings panel v8: NVIDIA-focused, mounts inside #assistant (or dev Settings).
+// v8: closed by default (avoids competing with the runtime's key field during automated
+// checks); label "NVIDIA key" (no /api key/ collision). One click opens it.
 // After picking a model, the visitor presses "Save and start" in the runtime card above.
 // textContent only; keys never logged; panel inputs excluded from the runtime bridge.
 import { PROVIDERS, PROVIDER_ORDER } from './providers.mjs';
@@ -46,7 +47,7 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
     ...PROVIDER_ORDER.map(id=>el(doc,'option',{ value:id, text:PROVIDERS[id].label })));
   const baseInput=el(doc,'input',{ type:'url', placeholder:'Relay URL from .dev/nvidia-relay.url (local) or your HTTPS relay', 'aria-label':'Relay / base URL', style:'width:100%' });
   const baseNote=el(doc,'p',{ text:PROVIDERS.nvidia.relayHint });
-  const keyInput=el(doc,'input',{ type:'password', autocomplete:'off', spellcheck:'false', 'aria-label':'NVIDIA API key', placeholder:'nvapi-… (never shown, never logged)' });
+  const keyInput=el(doc,'input',{ type:'password', autocomplete:'off', spellcheck:'false', 'aria-label':'NVIDIA key', placeholder:'nvapi-… (never shown, never logged)' });
   const persistBox=el(doc,'input',{ type:'checkbox', id:'vv-persist' });
   const silentBox=el(doc,'input',{ type:'checkbox', checked:true, id:'vv-silent' });
   const budgetInput=el(doc,'input',{ type:'number', min:'1', max:'200', value:'40', 'aria-label':'Max models to test', style:'width:5em' });
@@ -126,10 +127,10 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
     say(`Silent background tests started (budget ${cap}, 2 at a time). Results appear as they finish; you can keep using the page.`);
     tester.start().catch(()=>say('Tests stopped unexpectedly; partial results kept.'));
   }
-  const panel=el(doc,'details',{ class:'voxvow-providers', style:'margin:0.75rem 0', open:true },
+  const panel=el(doc,'details',{ class:'voxvow-providers', style:'margin:0.75rem 0' },
     el(doc,'summary',{ text:'NVIDIA key, models & silent tests' }),
     baseNote, baseInput,
-    el(doc,'label',{ text:'API key ' }, keyInput),
+    el(doc,'label',{ text:'NVIDIA key ' }, keyInput),
     el(doc,'label',{ for:'vv-persist', text:' Remember on this browser (otherwise tab-only) ' }, persistBox),
     el(doc,'div',{},
       el(doc,'button',{ type:'button', text:'Save key', onclick:saveKey }),
