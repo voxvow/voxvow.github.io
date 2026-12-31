@@ -1,7 +1,7 @@
 {
   "name": "voxvow-shell",
   "version": "0.1.0",
-  "description": "Dependency-free production app shell for static agentic websites: sticky navbar, hero, demo login/register (labeled not-real-security, salted SHA-256), mobile drawer with 44px touch targets.",
+  "description": "Dependency-free production app shell for static agentic websites: sticky navbar, hero, mobile drawer with 44px touch targets. Includes an optional local-only account module for prototyping (disabled on public sites; real accounts belong to an identity provider such as Microsoft Entra External ID).",
   "type": "module",
   "main": "index.mjs",
   "exports": {

@@ -25,7 +25,7 @@ conforming to the [Worldwide Agentic Web MVP specification](https://github.com/c
 | `sites/dev/` | Developer console: Agent Network, Actions, Logs, Settings. Client-side, demo-only auth gate (clearly labeled, not real security). |
 | `packages/voxvow-voice/` | Reusable, dependency-free Web Speech kit (hi-IN / en-IN): STT, TTS, ARIA live regions, typing fallback. Voice proposes; the human confirms irreversible actions. |
 | `packages/voxvow-providers/` | BYOK provider panel: NVIDIA-first model catalog + silent tester; the key stays in the browser. |
-| `packages/voxvow-shell/` | Production navbar and hero, demo login/register (labeled not-real-security), mobile drawer. |
+| `packages/voxvow-shell/` | Production navbar and hero with a responsive mobile drawer; optional local-only account module for prototyping, disabled on public sites. |
 | `tools/voxvow` | Local process manager: dynamic free ports, linked sites, logs, autostart. |
 | `requirements.txt` | Optional dev-only tooling note (the app has no Python runtime dependency). |
 
@@ -98,7 +98,7 @@ where feasible.
 - The assistant sends your messages and the page data it reads to **your chosen LLM provider**.
 - Speech recognition uses the browser's speech service (Chrome: Google servers).
 - Your API key stays in origin-scoped browser storage, attached only to requests to your router.
-- Demo sign-in is client-side only (salted SHA-256 in this browser), labeled not real security; nothing sensitive is stored behind it.
+- Public pages have no accounts yet; real accounts (Microsoft Entra External ID) arrive with the cloud phase. The optional local account module is disabled on public sites.
 - NVIDIA NIM keys are used only via a relay you choose (NVIDIA blocks direct browser calls); background model tests send a tiny probe to that relay and store results without the key.
 
 ## Roadmap
