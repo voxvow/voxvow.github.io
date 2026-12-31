@@ -1,5 +1,7 @@
-// Settings panel v4: providers incl. NVIDIA-via-relay and Custom/self-hosted (Ollama/Otari/LiteLLM),
-// full model catalog, silent background tests with adjustable budget. textContent only; keys never logged.
+// Settings panel v5: NVIDIA-first, mounts inside #assistant (or dev Settings).
+// Loads full model catalog from the key, silent background tests with budget,
+// and writes the chosen router/model/key into the runtime's AI model settings.
+// textContent only; keys never logged; panel inputs excluded from the runtime bridge.
 import { PROVIDERS, PROVIDER_ORDER } from './providers.mjs';
 import { createVault, fingerprint, redact } from './vault.mjs';
 import { listModels, createTester } from './engine.mjs';
@@ -14,10 +16,13 @@ function el(doc, tag, attrs={}, ...kids){
   for (const kid of kids) if (kid!=null) n.append(kid);
   return n;
 }
+export function filterPanelInputs(inputs){
+  return [...inputs].filter(i=>!(i.closest && i.closest('.voxvow-providers')));
+}
 function runtimeRoot(doc){ return doc.querySelector('#assistant,[data-assistant]') || doc; }
 function bridgeToRuntime(doc, { baseUrl, model, key }){
   const scope=runtimeRoot(doc);
-  const inputs=[...scope.querySelectorAll('input,textarea')];
+  const inputs=filterPanelInputs(scope.querySelectorAll('input,textarea'));
   const byLabel=(re)=>inputs.find(i=>{
     const lab=i.labels?.[0]?.textContent || i.getAttribute('aria-label') || i.placeholder || '';
     return re.test(lab);
@@ -36,12 +41,12 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
   const sessionStore = win?.sessionStorage, localStore = win?.localStorage;
   let vault = createVault({ store: sessionStore || undefined });
   let tester=null, models=[], fp=null, selected=null;
-  const status=el(doc,'p',{ role:'status', 'aria-live':'polite', text:'Choose a provider, save a key, then load models.' });
+  const status=el(doc,'p',{ role:'status', 'aria-live':'polite', text:'NVIDIA NIM: paste your nvapi- key, set the relay URL, then Load models.' });
   const providerSel=el(doc,'select',{ 'aria-label':'Provider' },
     ...PROVIDER_ORDER.map(id=>el(doc,'option',{ value:id, text:PROVIDERS[id].label })));
-  const baseInput=el(doc,'input',{ type:'url', placeholder:'http://127.0.0.1:11434/v1', 'aria-label':'Base URL override', style:'display:none;width:100%' });
+  const baseInput=el(doc,'input',{ type:'url', placeholder:'http://127.0.0.1:<port>/v1 (from tools/nvidia-relay.mjs)', 'aria-label':'Relay / base URL', style:'display:none;width:100%' });
   const baseNote=el(doc,'p',{ text:'', style:'display:none' });
-  const keyInput=el(doc,'input',{ type:'password', autocomplete:'off', spellcheck:'false', 'aria-label':'API key', placeholder:'Paste key (never shown, never logged)' });
+  const keyInput=el(doc,'input',{ type:'password', autocomplete:'off', spellcheck:'false', 'aria-label':'NVIDIA API key', placeholder:'nvapi-… (never shown, never logged)' });
   const persistBox=el(doc,'input',{ type:'checkbox', id:'vv-persist' });
   const silentBox=el(doc,'input',{ type:'checkbox', checked:true, id:'vv-silent' });
   const budgetInput=el(doc,'input',{ type:'number', min:'1', max:'200', value:'40', 'aria-label':'Max models to test', style:'width:5em' });
@@ -76,13 +81,13 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
   async function useModel(model){
     const p=current(); const key=keyInput.value.trim();
     if (!key && !keyOptional()){ say('Save a key first, then choose a model.'); return; }
-    if (needsOverride() && !baseInput.value.trim()){ say('Set the base URL first.'); return; }
+    if (needsOverride() && !baseInput.value.trim()){ say('Set the relay/base URL first.'); return; }
     const baseUrl = needsOverride() ? baseInput.value.trim() : p.baseUrl;
     selected=model;
     vault.saveSelection({ provider:p.id, model, relayUrl:baseInput.value.trim()||null });
     const ok = bridgeToRuntime(doc, { baseUrl, model, key });
-    say(ok ? `Selected ${model}. Router settings updated.` :
-      `Selected ${model}. Open ⚙ AI model settings → Advanced settings: Provider URL ${baseUrl}, Model ${model}.`);
+    say(ok ? `Selected ${model}. AI model settings updated (Provider URL + Model + key). You can chat now.` :
+      `Selected ${model}. Open ⚙ AI model settings → Advanced settings: Provider URL ${baseUrl}, Model ${model}, and your key.`);
     renderList();
   }
   async function saveKey(){
@@ -102,7 +107,7 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
     say(`Loading models from ${p.label}…`);
     try {
       models = await listModels(p, { key, relayUrl:baseInput.value.trim(), fetchImpl });
-      say(`${models.length} models loaded (${models.filter(m=>m.chat).length} chat-capable). Tests are capped by the budget below.`);
+      say(`${models.length} models loaded (${models.filter(m=>m.chat).length} chat-capable). Silent tests are capped by the budget below.`);
       renderList();
       if (silentBox.checked) startTests();
     } catch (e){ say(`Could not load models: ${e.code||'error'} — ${e.message}`); }
@@ -122,11 +127,11 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
         if (e.type==='halt') say('Key rejected (401/403). Testing stopped; remaining models blocked.');
         if (e.type==='done') say(`Silent tests finished: ${e.summary.ok} working, ${e.summary.fail} failed, ${e.summary.queued} queued. Pick any ✓ model.`);
       } });
-    say(`Silent background tests started (budget ${cap}, 2 at a time). Results appear as they finish.`);
+    say(`Silent background tests started (budget ${cap}, 2 at a time). Results appear as they finish; you can keep using the page.`);
     tester.start().catch(()=>say('Tests stopped unexpectedly; partial results kept.'));
   }
-  const panel=el(doc,'details',{ class:'voxvow-providers' },
-    el(doc,'summary',{ text:'Providers, models & silent tests' }),
+  const panel=el(doc,'details',{ class:'voxvow-providers', style:'margin:0.75rem 0' },
+    el(doc,'summary',{ text:'NVIDIA models: key, catalog & silent tests' }),
     providerSel, baseNote, baseInput,
     el(doc,'label',{ text:'API key ' }, keyInput),
     el(doc,'label',{ for:'vv-persist', text:' Remember on this browser (otherwise tab-only) ' }, persistBox),
@@ -136,11 +141,11 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
       el(doc,'button',{ type:'button', text:'Test all (silent)', onclick:startTests }),
       el(doc,'button',{ type:'button', text:'Stop tests', onclick:()=>{ tester?.stop(); say('Tests stopped.'); renderList(); } }),
       el(doc,'button',{ type:'button', text:'Forget key & results', onclick:()=>{ vault.forget(current().id); keyInput.value=''; baseInput.value=''; fp=null; models=[]; selected=null; tester?.stop(); renderList(); say('Key and test results deleted from this origin.'); } })),
-    el(doc,'label',{ for:'vv-silent', text:' Run silent background tests after loading (uses your provider credits) ' }, silentBox),
+    el(doc,'label',{ for:'vv-silent', text:' Run silent background tests after loading (uses your NVIDIA credits) ' }, silentBox),
     el(doc,'label',{ text:' Max models to test per run ' }, budgetInput),
     progress, filterInput, list, status,
-    el(doc,'details',{}, el(doc,'summary',{ text:'What is an API key and how do I get one?' }), help,
-      el(doc,'p',{ text:'An API key is a private code from a provider; it is not your password. For a local open-source router (Ollama) leave the key blank. Tests send a tiny fixed probe to your chosen router only; results are stored without the key.' })));
+    el(doc,'details',{}, el(doc,'summary',{ text:'Other providers & what an API key is' }), help,
+      el(doc,'p',{ text:'An API key is a private code from a provider; it is not your password. NVIDIA free tier has rate limits. Tests send a tiny fixed probe to your chosen relay only; results are stored without the key. For a local open-source router leave the key blank.' })));
   providerSel.addEventListener('change',()=>{
     const p=current();
     baseInput.style.display = needsOverride()?'':'none';
@@ -157,7 +162,7 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
   win?.addEventListener?.('storage', ()=>{ const sel=vault.loadSelection(); if (sel) say(`Selection synced: ${sel.provider}/${sel.model}.`); });
   root.append(panel);
   const savedSel=vault.loadSelection();
-  if (savedSel?.provider && PROVIDERS[savedSel.provider]) providerSel.value=savedSel.provider;
+  providerSel.value = (savedSel?.provider && PROVIDERS[savedSel.provider]) ? savedSel.provider : PROVIDER_ORDER[0];
   providerSel.dispatchEvent(new Event('change'));
   return { panel, get tester(){ return tester; } };
 }

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Full gate. Regenerates + verifies networks, syncs kit, runs ALL test suites, computes counts.
-# Appends ONE accurate dated line to CLAUDE.md ONLY on green. Failures -> .dev/logs/gate-failure.log.
-# Run as: bash tools/p7_gate.sh [--fix]
+# Full gate: sync kit, regenerate+verify networks, run ALL suites, compute counts.
+# Appends ONE accurate dated line to CLAUDE.md ONLY on green. Run: bash tools/p7_gate.sh [--fix]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p .dev/logs
@@ -15,7 +14,7 @@ for site in creator brand; do
   hocon="sites/$site/voxvow_$site.hocon"; man="sites/$site/agent-manifest.json"
   node "$SKILL/scripts/build_network.mjs" "$hocon" --manifest "$man" 2>&1 | tee ".dev/logs/gate-$site-regen.log"
   node "$SKILL/scripts/build_network.mjs" "$hocon" --manifest "$man" --check 2>&1 | tee ".dev/logs/gate-$site-build.log"
-  grep -q 'FAILED' ".dev/logs/gate-$site-build.log" && fail "$site build"
+  if grep -q 'FAILED' ".dev/logs/gate-$site-build.log"; then fail "$site build"; fi
 done
 node --test "sites/creator/tests/*.test.mjs" 2>&1 | tee .dev/logs/gate-creator-test.log
 node --test "sites/brand/tests/*.test.mjs"   2>&1 | tee .dev/logs/gate-brand-test.log
@@ -27,5 +26,5 @@ PASS=$(grep -h '^ℹ pass' .dev/logs/gate-*-test.log | awk '{s+=$3} END{print s+
 FAIL=$(grep -h '^ℹ fail' .dev/logs/gate-*-test.log | awk '{s+=$3} END{print s+0}')
 [[ "$FAIL" == "0" ]] || fail "tests fail=$FAIL"
 trap - ERR
-printf -- '- %s: P7 gates GREEN — runtime refreshed to match builder (toolbox agents), hocon website_* tools listed, builds --check OK, tests %s/%s pass (fail 0), providers kit synced. Awaiting human commit/deploy + live re-conformance.\n' "$STAMP" "$PASS" "$((PASS+FAIL))" >> CLAUDE.md
+printf -- '- %s: P7 gates GREEN — builds --check OK, tests %s/%s pass (fail 0), providers kit synced (NVIDIA-first panel in #assistant). Awaiting human commit/deploy + live re-conformance (key unset).\n' "$STAMP" "$PASS" "$((PASS+FAIL))" >> CLAUDE.md
 echo "GATES GREEN ($PASS tests). Human: git diff review -> commit -> push -> live conformance (key unset)."

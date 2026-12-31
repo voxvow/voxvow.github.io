@@ -1,13 +1,17 @@
 export * from './providers.mjs';
 export * from './vault.mjs';
 export * from './engine.mjs';
-export { mount } from './ui.mjs';
+export { mount, filterPanelInputs } from './ui.mjs';
 import { mount } from './ui.mjs';
+function pickHost(){
+  if (typeof document==='undefined') return null;
+  return document.querySelector('#assistant,[data-assistant]')
+      || document.querySelector('#settings,[data-tab="settings"],#tab-settings')
+      || document.querySelector('[data-voxvow-providers]');
+}
 function autoMount(){
-  if (typeof document==='undefined') return;
-  for (const root of document.querySelectorAll('[data-voxvow-providers]')){
-    if (!root.dataset.vvMounted){ root.dataset.vvMounted='1'; try{ mount(root); }catch{} }
-  }
+  const host=pickHost();
+  if (host && !host.dataset.vvMounted){ try{ mount(host); }catch{} }
 }
 if (typeof document!=='undefined'){
   if (document.readyState==='loading') document.addEventListener('DOMContentLoaded', autoMount);

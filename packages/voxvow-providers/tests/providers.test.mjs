@@ -3,17 +3,22 @@ import assert from 'node:assert/strict';
 import { PROVIDERS, PROVIDER_ORDER, isChatModelId, resolveBase, authHeaders, modelsRequest, chatOk } from '../providers.mjs';
 import { MemoryStorage, createVault, fingerprint, redact } from '../vault.mjs';
 import { listModels, createTester, classifyError } from '../engine.mjs';
+import { filterPanelInputs } from '../ui.mjs';
 const NOW = 1_700_000_000_000;
 const now = () => NOW;
 const okRes = (json) => ({ ok:true, status:200, json:async()=>json });
 const errRes = (status) => ({ ok:false, status, json:async()=>({}) });
 const chatJson = { choices:[{ message:{ content:'OK' } }] };
-test('registry: unique ids; https baseUrls (custom may be empty); nvidia relay; google header', () => {
+test('provider order puts NVIDIA first; unique ids; https baseUrls (custom empty)', () => {
+  assert.equal(PROVIDER_ORDER[0], 'nvidia');
   for (const id of PROVIDER_ORDER){ const p=PROVIDERS[id]; assert.equal(p.id,id);
     if (p.needsBase) assert.equal(p.baseUrl,''); else assert.match(p.baseUrl,/^https:\/\//); }
   assert.equal(new Set(PROVIDER_ORDER).size, PROVIDER_ORDER.length);
-  assert.equal(PROVIDERS.nvidia.needsRelay, true);
-  assert.equal(PROVIDERS.google.auth, 'goog-header');
+});
+test('bridge input filter excludes panel inputs (prevents self-fill)', () => {
+  const panelEl={ closest:(s)=> s==='.voxvow-providers' ? panelEl : null };
+  const plainEl={ closest:()=>null };
+  assert.deepEqual(filterPanelInputs([panelEl,plainEl]), [plainEl]);
 });
 test('google models request never puts the key in the URL', () => {
   const { url, init } = modelsRequest(PROVIDERS.google, { key:'SECRET' });
@@ -34,7 +39,7 @@ test('resolveBase: relay overrides nvidia; trailing slashes stripped; non-relay 
   assert.equal(resolveBase(PROVIDERS.nvidia,'http://127.0.0.1:5555/v1/'), 'http://127.0.0.1:5555/v1');
   assert.equal(resolveBase(PROVIDERS.otari,'http://evil.example'), PROVIDERS.otari.baseUrl);
 });
-test('custom provider: requires base URL; key optional (no Authorization when blank)', () => {
+test('custom provider: requires base URL; key optional', () => {
   assert.throws(()=>resolveBase(PROVIDERS.custom, ''), /base URL/);
   assert.equal(resolveBase(PROVIDERS.custom,'http://127.0.0.1:11434/v1/'), 'http://127.0.0.1:11434/v1');
   assert.deepEqual(authHeaders(PROVIDERS.custom, ''), {});
@@ -76,7 +81,7 @@ test('listModels errors: 401 -> auth; fetch throw -> cors-or-network', async () 
 });
 test('tester: happy path, budget cap, fresh cache skipped (fixed clock)', async () => {
   const models=['a','b','c','d','e'].map(id=>({ id, chat:true }));
-  const t=createTester({ provider:PROVIDERS.otari, key:'K', models, budget:2, concurrency:1, now,
+  const t=createTester({ provider:PROVIDERS.nvidia, key:'K', models, budget:2, concurrency:1, now,
     cached:{ a:{ ok:true, at:NOW-1000 } }, runChat:async()=>({ status:200, json:chatJson }) });
   const res=await t.start();
   assert.equal(Object.keys(res).length, 2);
@@ -85,37 +90,42 @@ test('tester: happy path, budget cap, fresh cache skipped (fixed clock)', async 
 });
 test('tester: 401 halts and blocks remaining', async () => {
   const models=['a','b'].map(id=>({ id, chat:true }));
-  const t=createTester({ provider:PROVIDERS.otari, key:'K', models, concurrency:1, now, runChat:async()=>({ status:401, json:{} }) });
+  const t=createTester({ provider:PROVIDERS.nvidia, key:'K', models, concurrency:1, now, runChat:async()=>({ status:401, json:{} }) });
   await t.start();
   assert.equal(t.halted, true); assert.equal(t.state.a,'fail'); assert.equal(t.state.b,'blocked');
 });
 test('tester: 429 retries then succeeds; exhausted retries fail', async () => {
   let calls=0;
-  const t=createTester({ provider:PROVIDERS.otari, key:'K', models:[{ id:'a', chat:true }], concurrency:1, now,
+  const t=createTester({ provider:PROVIDERS.nvidia, key:'K', models:[{ id:'a', chat:true }], concurrency:1, now,
     sleep:async()=>{}, rand:()=>0.5,
     runChat:async()=>{ calls++; return calls===1 ? { status:429, json:{} } : { status:200, json:chatJson }; } });
   const res=await t.start();
   assert.equal(res.a.ok, true); assert.equal(calls, 2);
-  const t2=createTester({ provider:PROVIDERS.otari, key:'K', models:[{ id:'a', chat:true }], concurrency:1, now,
+  const t2=createTester({ provider:PROVIDERS.nvidia, key:'K', models:[{ id:'a', chat:true }], concurrency:1, now,
     sleep:async()=>{}, runChat:async()=>({ status:429, json:{} }) });
   const res2=await t2.start();
   assert.equal(res2.a.ok, false); assert.equal(res2.a.error, 'rate');
 });
 test('tester: stop() skips pending; classifyError map', async () => {
-  const t=createTester({ provider:PROVIDERS.otari, key:'K', models:[{ id:'a', chat:true },{ id:'b', chat:true }], concurrency:1, now,
+  const t=createTester({ provider:PROVIDERS.nvidia, key:'K', models:[{ id:'a', chat:true },{ id:'b', chat:true }], concurrency:1, now,
     runChat:async()=>{ t.stop(); return { status:200, json:chatJson }; } });
   await t.start();
   assert.equal(t.state.b, 'skipped');
   assert.equal(classifyError(null,403),'auth'); assert.equal(classifyError(null,500),'server');
 });
 test('chatOk accepts each provider response shape', () => {
-  assert.equal(chatOk(PROVIDERS.otari,200,chatJson), true);
+  assert.equal(chatOk(PROVIDERS.nvidia,200,chatJson), true);
   assert.equal(chatOk(PROVIDERS.google,200,{ candidates:[{}] }), true);
   assert.equal(chatOk(PROVIDERS.anthropic,200,{ type:'message', content:[] }), true);
-  assert.equal(chatOk(PROVIDERS.otari,500,chatJson), false);
+  assert.equal(chatOk(PROVIDERS.nvidia,500,chatJson), false);
 });
 test('custom self-hosted: listModels works with no key against local base', async () => {
   const fetchImpl = async (url) => { assert.equal(url,'http://127.0.0.1:11434/v1/models'); return okRes({ data:[{ id:'qwen2.5:3b' }] }); };
   const out = await listModels(PROVIDERS.custom, { relayUrl:'http://127.0.0.1:11434/v1', fetchImpl });
   assert.deepEqual(out.map(m=>m.id), ['qwen2.5:3b']);
+});
+test('nvidia chat request targets relay with Bearer key, never direct NVIDIA when relay set', () => {
+  const { url, init } = modelsRequest(PROVIDERS.nvidia, { key:'nvapi-TEST', relayUrl:'http://127.0.0.1:45507/v1' });
+  assert.equal(url, 'http://127.0.0.1:45507/v1/models');
+  assert.equal(init.headers.Authorization, 'Bearer nvapi-TEST');
 });
