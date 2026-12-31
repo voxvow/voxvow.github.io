@@ -14,7 +14,7 @@ conforming to the [Worldwide Agentic Web MVP specification](https://github.com/c
 - Creator: `https://voxvow.github.io/`
 - Brand campaign desk: `https://voxvow.github.io/brand/`
 - Developer console (demo-only gate): `https://voxvow.github.io/dev/`
-- Tests: 27 creator + 11 brand + 5 dev + 5 voice kit = 48 green.
+- Tests: 27 creator + 11 brand + 5 dev + 5 voice kit + 19 providers kit + 17 shell kit = 84 green.
 
 ## What is here
 
@@ -94,6 +94,8 @@ where feasible.
 - The assistant sends your messages and the page data it reads to **your chosen LLM provider**.
 - Speech recognition uses the browser's speech service (Chrome: Google servers).
 - Your API key stays in origin-scoped browser storage, attached only to requests to your router.
+- Demo sign-in is client-side only (salted SHA-256 in this browser), labeled not real security; nothing sensitive is stored behind it.
+- NVIDIA NIM keys are used only via a relay you choose (NVIDIA blocks direct browser calls); background model tests send a tiny probe to that relay and store results without the key.
 
 ## Roadmap
 
