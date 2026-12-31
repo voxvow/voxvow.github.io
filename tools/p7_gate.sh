@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Full gate: sync kit, regenerate+verify networks, run ALL suites, compute counts.
+# Full gate: sync kits, regenerate+verify networks, run ALL suites, compute counts.
 # Appends ONE accurate dated line to CLAUDE.md ONLY on green. Run: bash tools/p7_gate.sh [--fix]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,10 +21,11 @@ node --test "sites/brand/tests/*.test.mjs"   2>&1 | tee .dev/logs/gate-brand-tes
 node --test "sites/dev/tests/*.test.mjs"     2>&1 | tee .dev/logs/gate-dev-test.log
 node --test "packages/voxvow-voice/tests/*.test.mjs"     2>&1 | tee .dev/logs/gate-voice-test.log
 node --test "packages/voxvow-providers/tests/*.test.mjs" 2>&1 | tee .dev/logs/gate-providers-test.log
+node --test "packages/voxvow-shell/tests/*.test.mjs"     2>&1 | tee .dev/logs/gate-shell-test.log
 node tools/sync_providers_kit.mjs --check
 PASS=$(grep -h '^ℹ pass' .dev/logs/gate-*-test.log | awk '{s+=$3} END{print s+0}')
 FAIL=$(grep -h '^ℹ fail' .dev/logs/gate-*-test.log | awk '{s+=$3} END{print s+0}')
 [[ "$FAIL" == "0" ]] || fail "tests fail=$FAIL"
 trap - ERR
-printf -- '- %s: P7 gates GREEN — builds --check OK, tests %s/%s pass (fail 0), providers kit synced (NVIDIA-first panel in #assistant). Awaiting human commit/deploy + live re-conformance (key unset).\n' "$STAMP" "$PASS" "$((PASS+FAIL))" >> CLAUDE.md
+printf -- '- %s: P8 gates GREEN — builds --check OK, tests %s/%s pass (fail 0), providers+shell kits synced (production navbar/hero/demo-auth, NVIDIA panel v6). Public stays open; demo sign-in optional. Awaiting human commit/deploy + live re-conformance (key unset).\n' "$STAMP" "$PASS" "$((PASS+FAIL))" >> CLAUDE.md
 echo "GATES GREEN ($PASS tests). Human: git diff review -> commit -> push -> live conformance (key unset)."

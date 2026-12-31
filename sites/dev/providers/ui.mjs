@@ -1,6 +1,6 @@
-// Settings panel v5: NVIDIA-first, mounts inside #assistant (or dev Settings).
-// Loads full model catalog from the key, silent background tests with budget,
-// and writes the chosen router/model/key into the runtime's AI model settings.
+// Settings panel v6: NVIDIA-focused, mounts inside #assistant (or dev Settings).
+// Dedup: the runtime's own help card stays; this panel no longer repeats the provider list.
+// After picking a model, the visitor presses "Save and start" in the runtime card above.
 // textContent only; keys never logged; panel inputs excluded from the runtime bridge.
 import { PROVIDERS, PROVIDER_ORDER } from './providers.mjs';
 import { createVault, fingerprint, redact } from './vault.mjs';
@@ -41,11 +41,11 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
   const sessionStore = win?.sessionStorage, localStore = win?.localStorage;
   let vault = createVault({ store: sessionStore || undefined });
   let tester=null, models=[], fp=null, selected=null;
-  const status=el(doc,'p',{ role:'status', 'aria-live':'polite', text:'NVIDIA NIM: paste your nvapi- key, set the relay URL, then Load models.' });
+  const status=el(doc,'p',{ role:'status', 'aria-live':'polite', text:'Paste your NVIDIA key and the relay URL printed by tools/nvidia-relay.mjs, then Load models.' });
   const providerSel=el(doc,'select',{ 'aria-label':'Provider' },
     ...PROVIDER_ORDER.map(id=>el(doc,'option',{ value:id, text:PROVIDERS[id].label })));
-  const baseInput=el(doc,'input',{ type:'url', placeholder:'http://127.0.0.1:<port>/v1 (from tools/nvidia-relay.mjs)', 'aria-label':'Relay / base URL', style:'display:none;width:100%' });
-  const baseNote=el(doc,'p',{ text:'', style:'display:none' });
+  const baseInput=el(doc,'input',{ type:'url', placeholder:'Relay URL from terminal, e.g. http://127.0.0.1:46595/v1', 'aria-label':'Relay / base URL', style:'width:100%' });
+  const baseNote=el(doc,'p',{ text:PROVIDERS.nvidia.relayHint });
   const keyInput=el(doc,'input',{ type:'password', autocomplete:'off', spellcheck:'false', 'aria-label':'NVIDIA API key', placeholder:'nvapi-… (never shown, never logged)' });
   const persistBox=el(doc,'input',{ type:'checkbox', id:'vv-persist' });
   const silentBox=el(doc,'input',{ type:'checkbox', checked:true, id:'vv-silent' });
@@ -53,10 +53,6 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
   const filterInput=el(doc,'input',{ type:'search', placeholder:'Filter models…', 'aria-label':'Filter models' });
   const list=el(doc,'ul',{ role:'listbox', 'aria-label':'Models', style:'max-height:16em;overflow:auto;padding:0;list-style:none' });
   const progress=el(doc,'progress',{ max:'100', value:'0', style:'width:100%' });
-  const help=el(doc,'ul',{}, ...PROVIDER_ORDER.map(id=>{
-    const p=PROVIDERS[id];
-    return el(doc,'li',{}, el(doc,'a',{ href:p.keyUrl, target:'_blank', rel:'noopener noreferrer', text:`${p.label} ↗` }), el(doc,'span',{ text:` — ${p.free}${p.cors==='no'?' · requires your relay':''}${p.needsBase?' · set base URL':''}` }));
-  }));
   function current(){ return PROVIDERS[providerSel.value]; }
   function needsOverride(){ const p=current(); return p.needsRelay || p.needsBase; }
   function keyOptional(){ return current().auth==='bearer-optional'; }
@@ -86,8 +82,8 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
     selected=model;
     vault.saveSelection({ provider:p.id, model, relayUrl:baseInput.value.trim()||null });
     const ok = bridgeToRuntime(doc, { baseUrl, model, key });
-    say(ok ? `Selected ${model}. AI model settings updated (Provider URL + Model + key). You can chat now.` :
-      `Selected ${model}. Open ⚙ AI model settings → Advanced settings: Provider URL ${baseUrl}, Model ${model}, and your key.`);
+    say(ok ? `Selected ${model}. Now press "Save and start" in ⚙ AI model settings above to apply it.` :
+      `Selected ${model}. In ⚙ AI model settings → Advanced settings set Provider URL ${baseUrl}, Model ${model}, your key, then Save and start.`);
     renderList();
   }
   async function saveKey(){
@@ -125,14 +121,14 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
         if (e.type==='model'){ renderList(); if (e.result) vault.saveResult(p.id, fp, e.model, e.result);
           if (e.status==='ok'||e.status==='fail'){ doneCount++; progress.value=String(Math.round(100*doneCount/Math.max(total,1))); } }
         if (e.type==='halt') say('Key rejected (401/403). Testing stopped; remaining models blocked.');
-        if (e.type==='done') say(`Silent tests finished: ${e.summary.ok} working, ${e.summary.fail} failed, ${e.summary.queued} queued. Pick any ✓ model.`);
+        if (e.type==='done') say(`Silent tests finished: ${e.summary.ok} working, ${e.summary.fail} failed, ${e.summary.queued} queued. Pick any ✓ model, then Save and start above.`);
       } });
     say(`Silent background tests started (budget ${cap}, 2 at a time). Results appear as they finish; you can keep using the page.`);
     tester.start().catch(()=>say('Tests stopped unexpectedly; partial results kept.'));
   }
-  const panel=el(doc,'details',{ class:'voxvow-providers', style:'margin:0.75rem 0' },
-    el(doc,'summary',{ text:'NVIDIA models: key, catalog & silent tests' }),
-    providerSel, baseNote, baseInput,
+  const panel=el(doc,'details',{ class:'voxvow-providers', style:'margin:0.75rem 0', open:true },
+    el(doc,'summary',{ text:'NVIDIA key, models & silent tests' }),
+    baseNote, baseInput,
     el(doc,'label',{ text:'API key ' }, keyInput),
     el(doc,'label',{ for:'vv-persist', text:' Remember on this browser (otherwise tab-only) ' }, persistBox),
     el(doc,'div',{},
@@ -144,8 +140,8 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
     el(doc,'label',{ for:'vv-silent', text:' Run silent background tests after loading (uses your NVIDIA credits) ' }, silentBox),
     el(doc,'label',{ text:' Max models to test per run ' }, budgetInput),
     progress, filterInput, list, status,
-    el(doc,'details',{}, el(doc,'summary',{ text:'Other providers & what an API key is' }), help,
-      el(doc,'p',{ text:'An API key is a private code from a provider; it is not your password. NVIDIA free tier has rate limits. Tests send a tiny fixed probe to your chosen relay only; results are stored without the key. For a local open-source router leave the key blank.' })));
+    el(doc,'details',{}, el(doc,'summary',{ text:'Use a different provider (advanced)' }), providerSel,
+      el(doc,'p',{ text:'The ⚙ AI model settings card above already explains keys and one-click connect. NVIDIA needs the relay because it sends no CORS headers; your key goes only to the relay you choose.' })));
   providerSel.addEventListener('change',()=>{
     const p=current();
     baseInput.style.display = needsOverride()?'':'none';
