@@ -1,27 +1,32 @@
-// Provider registry + pure request builders. No DOM, no network calls here.
-// Keys are attached only to the selected router host, never in URLs (spec §4).
+// Provider registry + pure request builders. No DOM, no network here.
+// Keys attached only to the selected router host, never in URLs (spec §4).
+// 'custom' = self-hosted OpenAI-compatible router (Otari/LiteLLM/Ollama); key optional.
 export const PROVIDERS = Object.freeze({
   otari:      { id:'otari', label:'Hosted Otari (default)', baseUrl:'https://api.otari.ai/api/v1', style:'openai', auth:'bearer', keyUrl:'https://otari.ai/', keyHint:'otk_…', free:'Hackathon credits for early registrants', cors:'yes', defaultModel:'alibaba/qwen3.8-flash' },
   openrouter: { id:'openrouter', label:'OpenRouter', baseUrl:'https://openrouter.ai/api/v1', style:'openai', auth:'bearer', keyUrl:'https://openrouter.ai/keys', keyHint:'sk-or-…', free:'Some free models', cors:'yes' },
-  nvidia:     { id:'nvidia', label:'NVIDIA NIM', baseUrl:'https://integrate.api.nvidia.com/v1', style:'openai', auth:'bearer', keyUrl:'https://build.nvidia.com/settings/api-keys', keyHint:'nvapi-…', free:'Free tier (~40 RPM); credit policy varies — check build.nvidia.com', cors:'no', needsRelay:true,
-                relayHint:'NVIDIA does not allow direct browser calls (no CORS). Run tools/nvidia-relay.mjs locally, or use your own HTTPS relay / LiteLLM / self-hosted Otari, and paste its base URL here. Your key is sent only to the relay you choose.' },
+  nvidia:     { id:'nvidia', label:'NVIDIA NIM (needs relay)', baseUrl:'https://integrate.api.nvidia.com/v1', style:'openai', auth:'bearer', keyUrl:'https://build.nvidia.com/settings/api-keys', keyHint:'nvapi-…', free:'Free tier (~40 RPM); optional, not open source', cors:'no', needsRelay:true,
+                relayHint:'NVIDIA sends no CORS headers. Run tools/nvidia-relay.mjs or your own HTTPS relay and paste its base URL. Key goes only to that relay.' },
+  custom:     { id:'custom', label:'Custom / self-hosted (Otari, LiteLLM, Ollama)', baseUrl:'', style:'openai', auth:'bearer-optional', keyUrl:'https://ollama.com/', keyHint:'local key, or leave blank', free:'Open source, runs on your machine', cors:'self', needsBase:true,
+                relayHint:'OpenAI-compatible base URL, e.g. http://127.0.0.1:11434/v1 (Ollama) or your self-hosted Otari/LiteLLM /v1. Key optional for local routers.' },
   openai:     { id:'openai', label:'OpenAI', baseUrl:'https://api.openai.com/v1', style:'openai', auth:'bearer', keyUrl:'https://platform.openai.com/api-keys', keyHint:'sk-…', free:'Billing may be required', cors:'yes' },
   groq:       { id:'groq', label:'Groq', baseUrl:'https://api.groq.com/openai/v1', style:'openai', auth:'bearer', keyUrl:'https://console.groq.com/keys', keyHint:'gsk_…', free:'Free tier', cors:'yes' },
   google:     { id:'google', label:'Google AI Studio', baseUrl:'https://generativelanguage.googleapis.com/v1beta', style:'google', auth:'goog-header', keyUrl:'https://aistudio.google.com/apikey', keyHint:'AIza…', free:'Free tier', cors:'yes' },
   anthropic:  { id:'anthropic', label:'Anthropic', baseUrl:'https://api.anthropic.com/v1', style:'anthropic', auth:'anthropic', keyUrl:'https://console.anthropic.com/settings/keys', keyHint:'sk-ant-…', free:'Billing may be required', cors:'yes-with-header' },
 });
-export const PROVIDER_ORDER = Object.freeze(['otari','openrouter','nvidia','openai','groq','google','anthropic']);
+export const PROVIDER_ORDER = Object.freeze(['otari','openrouter','nvidia','custom','openai','groq','google','anthropic']);
 const NON_CHAT = /embed|rerank|retrieval|reward|guard|safety|moderation|parse|deplot|ocr|kosmos|fuyu|neva|clip|siglip|tts|asr|whisper|canary|parakeet|fastpitch|riva/i;
 export function isChatModelId(id){ return typeof id==='string' && id.length>0 && !NON_CHAT.test(id); }
-export function resolveBase(provider, relayUrl){
-  if (provider.needsRelay && relayUrl) return String(relayUrl).replace(/\/+$/,'');
+export function resolveBase(provider, overrideUrl){
+  if (overrideUrl && (provider.needsRelay || provider.needsBase)) return String(overrideUrl).replace(/\/+$/,'');
+  if (provider.needsBase) throw new Error('custom provider requires a base URL');
   return provider.baseUrl;
 }
 export function authHeaders(provider, key){
+  if (provider.auth==='bearer-optional') return key ? { Authorization:`Bearer ${key}` } : {};
   if (!key) throw new Error('missing key');
   switch (provider.auth){
     case 'bearer': return { Authorization:`Bearer ${key}` };
-    case 'goog-header': return { 'x-goog-api-key': key }; // header, never ?key= (spec §4)
+    case 'goog-header': return { 'x-goog-api-key': key };
     case 'anthropic': return { 'x-api-key': key, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true' };
     default: throw new Error('unknown auth style');
   }

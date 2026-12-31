@@ -1,15 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PROVIDERS, PROVIDER_ORDER, isChatModelId, resolveBase, authHeaders, modelsRequest, chatRequest, chatOk } from '../providers.mjs';
+import { PROVIDERS, PROVIDER_ORDER, isChatModelId, resolveBase, authHeaders, modelsRequest, chatOk } from '../providers.mjs';
 import { MemoryStorage, createVault, fingerprint, redact } from '../vault.mjs';
 import { listModels, createTester, classifyError } from '../engine.mjs';
-const NOW = 1_700_000_000_000; // fixed clock: tests never depend on today's date
+const NOW = 1_700_000_000_000;
 const now = () => NOW;
 const okRes = (json) => ({ ok:true, status:200, json:async()=>json });
 const errRes = (status) => ({ ok:false, status, json:async()=>({}) });
 const chatJson = { choices:[{ message:{ content:'OK' } }] };
-test('registry: https baseUrls, unique ids, nvidia needs relay, google uses header auth', () => {
-  for (const id of PROVIDER_ORDER){ const p=PROVIDERS[id]; assert.equal(p.id,id); assert.match(p.baseUrl,/^https:\/\//); }
+test('registry: unique ids; https baseUrls (custom may be empty); nvidia relay; google header', () => {
+  for (const id of PROVIDER_ORDER){ const p=PROVIDERS[id]; assert.equal(p.id,id);
+    if (p.needsBase) assert.equal(p.baseUrl,''); else assert.match(p.baseUrl,/^https:\/\//); }
   assert.equal(new Set(PROVIDER_ORDER).size, PROVIDER_ORDER.length);
   assert.equal(PROVIDERS.nvidia.needsRelay, true);
   assert.equal(PROVIDERS.google.auth, 'goog-header');
@@ -29,12 +30,20 @@ test('chat filter drops embed/rerank/guard/asr, keeps chat ids', () => {
     assert.equal(isChatModelId(bad), false, bad);
   assert.equal(isChatModelId('meta/llama-3.1-70b-instruct'), true);
 });
-test('resolveBase: relay overrides nvidia only, trailing slashes stripped', () => {
+test('resolveBase: relay overrides nvidia; trailing slashes stripped; non-relay ignores override', () => {
   assert.equal(resolveBase(PROVIDERS.nvidia,'http://127.0.0.1:5555/v1/'), 'http://127.0.0.1:5555/v1');
   assert.equal(resolveBase(PROVIDERS.otari,'http://evil.example'), PROVIDERS.otari.baseUrl);
 });
-test('fingerprint is stable 64-hex and redact removes the key', async () => {
-  const a = await fingerprint('K1'), b = await fingerprint('K1'), c = await fingerprint('K2');
+test('custom provider: requires base URL; key optional (no Authorization when blank)', () => {
+  assert.throws(()=>resolveBase(PROVIDERS.custom, ''), /base URL/);
+  assert.equal(resolveBase(PROVIDERS.custom,'http://127.0.0.1:11434/v1/'), 'http://127.0.0.1:11434/v1');
+  assert.deepEqual(authHeaders(PROVIDERS.custom, ''), {});
+  const { url, init } = modelsRequest(PROVIDERS.custom, { relayUrl:'http://127.0.0.1:11434/v1' });
+  assert.equal(url, 'http://127.0.0.1:11434/v1/models');
+  assert.equal(init.headers.Authorization, undefined);
+});
+test('fingerprint stable 64-hex; redact removes key', async () => {
+  const a=await fingerprint('K1'), b=await fingerprint('K1'), c=await fingerprint('K2');
   assert.equal(a,b); assert.notEqual(a,c); assert.match(a,/^[0-9a-f]{64}$/);
   assert.equal(redact('auth=K1 tail','K1'), 'auth=*** tail');
 });
@@ -54,35 +63,33 @@ test('listModels openai-style: sorted, deduped, chat-flagged', async () => {
   assert.deepEqual(out.map(m=>m.id), ['a-chat','b-chat','x-embed']);
   assert.equal(out.find(m=>m.id==='x-embed').chat, false);
 });
-test('listModels google: filters generateContent and strips models/ prefix', async () => {
+test('listModels google: filters generateContent, strips models/ prefix', async () => {
   const fetchImpl = async () => okRes({ models:[
     { name:'models/gemini-flash', supportedGenerationMethods:['generateContent'] },
     { name:'models/embed-001', supportedGenerationMethods:['embedContent'] } ] });
   const out = await listModels(PROVIDERS.google, { key:'K', fetchImpl });
   assert.deepEqual(out.map(m=>m.id), ['gemini-flash']);
 });
-test('listModels errors: 401 -> auth, fetch throw -> cors-or-network', async () => {
+test('listModels errors: 401 -> auth; fetch throw -> cors-or-network', async () => {
   await assert.rejects(listModels(PROVIDERS.otari,{ key:'K', fetchImpl:async()=>errRes(401) }), e=>e.code==='auth');
   await assert.rejects(listModels(PROVIDERS.nvidia,{ key:'K', fetchImpl:async()=>{ throw new Error('Failed to fetch'); } }), e=>e.code==='cors-or-network');
 });
 test('tester: happy path, budget cap, fresh cache skipped (fixed clock)', async () => {
   const models=['a','b','c','d','e'].map(id=>({ id, chat:true }));
   const t=createTester({ provider:PROVIDERS.otari, key:'K', models, budget:2, concurrency:1, now,
-    cached:{ a:{ ok:true, at:NOW-1000 } },
-    runChat:async()=>({ status:200, json:chatJson }) });
+    cached:{ a:{ ok:true, at:NOW-1000 } }, runChat:async()=>({ status:200, json:chatJson }) });
   const res=await t.start();
   assert.equal(Object.keys(res).length, 2);
   assert.equal(res.a.cached, true); assert.equal(res.b.ok, true);
   assert.equal(t.state.c, undefined);
 });
-test('tester: 401 halts and blocks remaining models', async () => {
+test('tester: 401 halts and blocks remaining', async () => {
   const models=['a','b'].map(id=>({ id, chat:true }));
-  const t=createTester({ provider:PROVIDERS.otari, key:'K', models, concurrency:1, now,
-    runChat:async()=>({ status:401, json:{} }) });
+  const t=createTester({ provider:PROVIDERS.otari, key:'K', models, concurrency:1, now, runChat:async()=>({ status:401, json:{} }) });
   await t.start();
   assert.equal(t.halted, true); assert.equal(t.state.a,'fail'); assert.equal(t.state.b,'blocked');
 });
-test('tester: 429 retries with backoff then succeeds; exhausted retries fail', async () => {
+test('tester: 429 retries then succeeds; exhausted retries fail', async () => {
   let calls=0;
   const t=createTester({ provider:PROVIDERS.otari, key:'K', models:[{ id:'a', chat:true }], concurrency:1, now,
     sleep:async()=>{}, rand:()=>0.5,
@@ -106,4 +113,9 @@ test('chatOk accepts each provider response shape', () => {
   assert.equal(chatOk(PROVIDERS.google,200,{ candidates:[{}] }), true);
   assert.equal(chatOk(PROVIDERS.anthropic,200,{ type:'message', content:[] }), true);
   assert.equal(chatOk(PROVIDERS.otari,500,chatJson), false);
+});
+test('custom self-hosted: listModels works with no key against local base', async () => {
+  const fetchImpl = async (url) => { assert.equal(url,'http://127.0.0.1:11434/v1/models'); return okRes({ data:[{ id:'qwen2.5:3b' }] }); };
+  const out = await listModels(PROVIDERS.custom, { relayUrl:'http://127.0.0.1:11434/v1', fetchImpl });
+  assert.deepEqual(out.map(m=>m.id), ['qwen2.5:3b']);
 });

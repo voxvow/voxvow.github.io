@@ -48,7 +48,7 @@ How to work:
 {partner_rules}
 {cruse_rules}
 """,
-      "tools": [ "https://voxvow.github.io/voxvow_creator" ]
+      "tools": ["https://voxvow.github.io/voxvow_creator", "website_get_brand_state"]
     }
   ]
 }

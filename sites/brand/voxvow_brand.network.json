@@ -46,8 +46,13 @@
       },
       "instructions": "\nYou are the assistant on the {site_name} website. You help visitors explore campaign offers and budgets.\n{grounding_rules}\nHow to work:\n- Read the campaign list with website_get_brand_state before answering about offers, budgets or slots.\n- For booking, ask https://voxvow.github.io/voxvow_creator what is free on the visitor's date and what it costs, then give the visitor the creator's link to book.\n{partner_rules}\n{cruse_rules}\n",
       "tools": [
-        "https://voxvow.github.io/voxvow_creator"
+        "https://voxvow.github.io/voxvow_creator",
+        "website_get_brand_state"
       ]
+    },
+    {
+      "name": "website_get_brand_state",
+      "toolbox": "website_get_brand_state"
     }
   ]
 }

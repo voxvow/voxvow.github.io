@@ -1,7 +1,7 @@
-// v2: adds missing website_* tools to agent tools arrays in SOURCE .hocon.
-// Masked text is used ONLY for brace/bracket structure; content search uses RAW text.
-// Driven by manifest + hocon (never by generated network shape).
-// Modes: --dry-run (print plan, no writes) | default (patch, rebuild, verify, restore on fail).
+// v3: front agent gets ALL manifest website_* tools (grounding_rules expansion + checker
+// drives the front agent). Other agents get raw-mentioned tools (+ state tool if they use
+// {grounding_rules}). Masked text only for structure; content search on RAW text.
+// Modes: --dry-run | default (patch, rebuild, verify, restore on fail).
 import { readFileSync, writeFileSync, copyFileSync, existsSync, unlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const BUILD = 'vendor/agentic-web/skills/agentify-website/scripts/build_network.mjs';
@@ -31,9 +31,7 @@ function enclosingBlock(masked,idx){
   return null;
 }
 function matchingBracket(masked,open){ let d=0; for(let i=open;i<masked.length;i++){ const ch=masked[i]; if(ch==='[')d++; else if(ch===']'){ d--; if(d===0) return i; } } return -1; }
-function itemsOf(inner){
-  const out=[]; for(const m of inner.matchAll(/"([^"]+)"|([A-Za-z0-9_.:\/-]+)/g)){ const v=m[1]??m[2]; if(v) out.push(v); } return out;
-}
+function itemsOf(inner){ const out=[]; for(const m of inner.matchAll(/"([^"]+)"|([A-Za-z0-9_.:\/-]+)/g)){ const v=m[1]??m[2]; if(v) out.push(v); } return out; }
 function agentBlocks(raw,masked){
   const found=new Map();
   for(const m of raw.matchAll(/"?name"?\s*[:=]\s*"([^"]+)"/g)){
@@ -59,40 +57,33 @@ try{
     const man=JSON.parse(readFileSync(manifest,'utf8'));
     const at=man.actions?.agentTools||{};
     const names=Array.isArray(at)?at.map(a=>typeof a==='string'?a:a.name):Object.keys(at);
-    const website=new Set(names.map(n=>'website_'+n));
+    const website=[...new Set(names.map(n=>'website_'+n))];
+    const stateTool=website.find(w=>/_state$/.test(w));
     const nets=Array.isArray(man.networks)?man.networks:Object.values(man.networks||{});
     const front=nets[0]?.front_man;
     const raw=readFileSync(hocon,'utf8');
     const masked=mask(raw,opaqueRegions(raw));
     const agents=agentBlocks(raw,masked);
-    if(!agents.length){ console.error(`Cannot locate agent blocks in ${hocon}. Paste the hocon; no changes made.`); process.exit(2); }
-    const edits=[]; const covered=new Set();
+    if(!agents.length){ console.error(`Cannot locate agent blocks in ${hocon}. Paste the hocon; no changes.`); process.exit(2); }
+    if(!agents.some(a=>a.name===front)){ console.error(`Front agent ${front} not found. No changes.`); process.exit(2); }
+    const edits=[];
     for(const a of agents){
       const span=toolsSpan(raw,masked,a); if(!span){ console.error(`No tools array for ${a.name}. No changes.`); process.exit(2); }
-      const existing=itemsOf(span.inner); existing.forEach(x=>covered.add(x));
+      const existing=itemsOf(span.inner);
       const body=raw.slice(a.start,a.end);
-      const mentioned=[...new Set(body.match(/website_[a-z0-9_]+/g)||[])].filter(w=>website.has(w));
-      const missing=mentioned.filter(w=>!existing.includes(w));
+      let desired;
+      if(a.name===front){ desired=[...website]; }
+      else {
+        desired=[...new Set(body.match(/website_[a-z0-9_]+/g)||[])].filter(w=>website.includes(w));
+        if(/\{grounding_rules\}/.test(body) && stateTool) desired.push(stateTool);
+        desired=[...new Set(desired)];
+      }
+      const missing=desired.filter(w=>!existing.includes(w));
       if(missing.length){
         const add=missing.map(w=>`"${w}"`).join(', ');
         const innerTrim=span.inner.trim().replace(/,\s*$/,'');
-        const newInner=innerTrim?`${innerTrim}, ${add}`:add;
-        edits.push({ open:span.open, close:span.close, newInner });
-        missing.forEach(w=>covered.add(w));
-        console.log(`${hocon} ${a.name}: + ${missing.join(', ')}`);
-      }
-    }
-    const leftover=[...website].filter(w=>!covered.has(w));
-    if(leftover.length){
-      const fa=agents.find(a=>a.name===front);
-      if(!fa){ console.error(`Front agent ${front} not found for coverage. No changes.`); process.exit(2); }
-      const span=toolsSpan(raw,masked,fa);
-      const existing=itemsOf(span.inner);
-      const add=leftover.filter(w=>!existing.includes(w)).map(w=>`"${w}"`).join(', ');
-      if(add){
-        const innerTrim=span.inner.trim().replace(/,\s*$/,'');
         edits.push({ open:span.open, close:span.close, newInner:innerTrim?`${innerTrim}, ${add}`:add });
-        console.log(`${hocon} ${fa.name} (coverage): + ${add}`);
+        console.log(`${hocon} ${a.name}${a.name===front?' (front, all)':''}: + ${missing.join(', ')}`);
       }
     }
     if(!edits.length){ console.log(`OK ${hocon}: already complete.`); continue; }

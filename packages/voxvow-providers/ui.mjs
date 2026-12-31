@@ -1,5 +1,5 @@
-// Settings panel v3: provider choice (incl. NVIDIA via relay), full model catalog,
-// silent background tests with adjustable budget. textContent only; keys never logged.
+// Settings panel v4: providers incl. NVIDIA-via-relay and Custom/self-hosted (Ollama/Otari/LiteLLM),
+// full model catalog, silent background tests with adjustable budget. textContent only; keys never logged.
 import { PROVIDERS, PROVIDER_ORDER } from './providers.mjs';
 import { createVault, fingerprint, redact } from './vault.mjs';
 import { listModels, createTester } from './engine.mjs';
@@ -24,7 +24,7 @@ function bridgeToRuntime(doc, { baseUrl, model, key }){
   });
   const urlI=byLabel(/provider url|base url/i), modI=byLabel(/^model$|model name/i), keyI=byLabel(/api key/i);
   let filled=0;
-  for (const [inp,val] of [[urlI,baseUrl],[modI,model],[keyI,key]]){
+  for (const [inp,val] of [[urlI,baseUrl],[modI,model],[keyI,key||'local']]){
     if (inp && val!=null){ inp.value=val; inp.dispatchEvent(new Event('input',{bubbles:true})); inp.dispatchEvent(new Event('change',{bubbles:true})); filled++; }
   }
   return filled===3;
@@ -39,8 +39,8 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
   const status=el(doc,'p',{ role:'status', 'aria-live':'polite', text:'Choose a provider, save a key, then load models.' });
   const providerSel=el(doc,'select',{ 'aria-label':'Provider' },
     ...PROVIDER_ORDER.map(id=>el(doc,'option',{ value:id, text:PROVIDERS[id].label })));
-  const relayInput=el(doc,'input',{ type:'url', placeholder:'https://your-relay.example/v1', 'aria-label':'Relay base URL (NVIDIA)', style:'display:none;width:100%' });
-  const relayNote=el(doc,'p',{ text:PROVIDERS.nvidia.relayHint, style:'display:none' });
+  const baseInput=el(doc,'input',{ type:'url', placeholder:'http://127.0.0.1:11434/v1', 'aria-label':'Base URL override', style:'display:none;width:100%' });
+  const baseNote=el(doc,'p',{ text:'', style:'display:none' });
   const keyInput=el(doc,'input',{ type:'password', autocomplete:'off', spellcheck:'false', 'aria-label':'API key', placeholder:'Paste key (never shown, never logged)' });
   const persistBox=el(doc,'input',{ type:'checkbox', id:'vv-persist' });
   const silentBox=el(doc,'input',{ type:'checkbox', checked:true, id:'vv-silent' });
@@ -50,9 +50,11 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
   const progress=el(doc,'progress',{ max:'100', value:'0', style:'width:100%' });
   const help=el(doc,'ul',{}, ...PROVIDER_ORDER.map(id=>{
     const p=PROVIDERS[id];
-    return el(doc,'li',{}, el(doc,'a',{ href:p.keyUrl, target:'_blank', rel:'noopener noreferrer', text:`${p.label} ↗` }), el(doc,'span',{ text:` — ${p.free}${p.cors==='no'?' · requires your relay':''}${p.cors==='yes-with-header'?' · browser header enabled':''}` }));
+    return el(doc,'li',{}, el(doc,'a',{ href:p.keyUrl, target:'_blank', rel:'noopener noreferrer', text:`${p.label} ↗` }), el(doc,'span',{ text:` — ${p.free}${p.cors==='no'?' · requires your relay':''}${p.needsBase?' · set base URL':''}` }));
   }));
   function current(){ return PROVIDERS[providerSel.value]; }
+  function needsOverride(){ const p=current(); return p.needsRelay || p.needsBase; }
+  function keyOptional(){ return current().auth==='bearer-optional'; }
   function budget(){ return Math.max(1, Math.min(200, parseInt(budgetInput.value,10)||40)); }
   function say(msg){ status.textContent = redact(msg, keyInput.value); }
   function badge(state){ return { ok:'✓ works', fail:'✕ failed', testing:'… testing', blocked:'⛔ blocked', skipped:'– skipped' }[state] || 'untested'; }
@@ -67,60 +69,65 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
       list.append(el(doc,'li',{}, btn, el(doc,'span',{ text:`  ${badge(st)}${m.chat?'':' (not chat)'}` })));
     }
   }
+  async function ensureFp(){
+    const key=keyInput.value.trim();
+    fp = await fingerprint(key || ('custom:'+baseInput.value.trim()));
+  }
   async function useModel(model){
     const p=current(); const key=keyInput.value.trim();
-    if (!key){ say('Save a key first, then choose a model.'); return; }
-    const baseUrl = p.needsRelay ? (relayInput.value.trim() || p.baseUrl) : p.baseUrl;
+    if (!key && !keyOptional()){ say('Save a key first, then choose a model.'); return; }
+    if (needsOverride() && !baseInput.value.trim()){ say('Set the base URL first.'); return; }
+    const baseUrl = needsOverride() ? baseInput.value.trim() : p.baseUrl;
     selected=model;
-    vault.saveSelection({ provider:p.id, model, relayUrl:relayInput.value.trim()||null });
+    vault.saveSelection({ provider:p.id, model, relayUrl:baseInput.value.trim()||null });
     const ok = bridgeToRuntime(doc, { baseUrl, model, key });
     say(ok ? `Selected ${model}. Router settings updated.` :
-      `Selected ${model}. Open ⚙ AI model settings → Advanced settings and set Provider URL to ${baseUrl} and Model to ${model}.`);
+      `Selected ${model}. Open ⚙ AI model settings → Advanced settings: Provider URL ${baseUrl}, Model ${model}.`);
     renderList();
   }
   async function saveKey(){
     const p=current(); const key=keyInput.value.trim();
-    if (!key){ say('Enter a key first.'); return false; }
+    if (!key && !keyOptional()){ say('Enter a key first.'); return false; }
     vault = createVault({ store: persistBox.checked ? (localStore||sessionStore) : (sessionStore||localStore) });
-    vault.saveKey(p.id, key);
-    fp = await fingerprint(key);
-    say(`Key saved for ${p.label} (${persistBox.checked?'this browser':'this tab only'}).`);
+    if (key) vault.saveKey(p.id, key);
+    await ensureFp();
+    say(key ? `Key saved for ${p.label} (${persistBox.checked?'this browser':'this tab only'}).` : `Using ${p.label} with no key (local router).`);
     return true;
   }
   async function loadModels(){
     const p=current(); const key=keyInput.value.trim();
-    if (!key){ say('Missing key — setup stopped. Save a key first.'); return; }
-    if (p.needsRelay && !relayInput.value.trim()){ say(p.relayHint); return; }
+    if (!key && !keyOptional()){ say('Missing key — setup stopped. Save a key first.'); return; }
+    if (needsOverride() && !baseInput.value.trim()){ say(p.relayHint||'Set the base URL.'); return; }
     if (!(await saveKey())) return;
     say(`Loading models from ${p.label}…`);
     try {
-      models = await listModels(p, { key, relayUrl:relayInput.value.trim(), fetchImpl });
-      say(`${models.length} models loaded (${models.filter(m=>m.chat).length} chat-capable). All are listed; tests are capped by the budget below.`);
+      models = await listModels(p, { key, relayUrl:baseInput.value.trim(), fetchImpl });
+      say(`${models.length} models loaded (${models.filter(m=>m.chat).length} chat-capable). Tests are capped by the budget below.`);
       renderList();
       if (silentBox.checked) startTests();
     } catch (e){ say(`Could not load models: ${e.code||'error'} — ${e.message}`); }
   }
   async function startTests(){
     const p=current(); const key=keyInput.value.trim();
-    if (!key || !models.length){ say('Load models with a saved key first.'); return; }
-    if (!fp) fp = await fingerprint(key);
+    if ((!key && !keyOptional()) || !models.length){ say('Load models first.'); return; }
+    if (!fp) await ensureFp();
     tester?.stop();
     const cached = vault.loadResults(p.id, fp);
     const cap = budget();
     let doneCount=0; const total=Math.min(models.filter(m=>m.chat).length, cap);
-    tester = createTester({ provider:p, key, relayUrl:relayInput.value.trim(), models, fetchImpl, cached, budget:cap,
+    tester = createTester({ provider:p, key, relayUrl:baseInput.value.trim(), models, fetchImpl, cached, budget:cap,
       onEvent:(e)=>{
         if (e.type==='model'){ renderList(); if (e.result) vault.saveResult(p.id, fp, e.model, e.result);
           if (e.status==='ok'||e.status==='fail'){ doneCount++; progress.value=String(Math.round(100*doneCount/Math.max(total,1))); } }
         if (e.type==='halt') say('Key rejected (401/403). Testing stopped; remaining models blocked.');
         if (e.type==='done') say(`Silent tests finished: ${e.summary.ok} working, ${e.summary.fail} failed, ${e.summary.queued} queued. Pick any ✓ model.`);
       } });
-    say(`Silent background tests started (budget ${cap}, 2 at a time). You can keep using the page; results appear as they finish.`);
+    say(`Silent background tests started (budget ${cap}, 2 at a time). Results appear as they finish.`);
     tester.start().catch(()=>say('Tests stopped unexpectedly; partial results kept.'));
   }
   const panel=el(doc,'details',{ class:'voxvow-providers' },
     el(doc,'summary',{ text:'Providers, models & silent tests' }),
-    providerSel, relayNote, relayInput,
+    providerSel, baseNote, baseInput,
     el(doc,'label',{ text:'API key ' }, keyInput),
     el(doc,'label',{ for:'vv-persist', text:' Remember on this browser (otherwise tab-only) ' }, persistBox),
     el(doc,'div',{},
@@ -128,19 +135,20 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
       el(doc,'button',{ type:'button', text:'Load models', onclick:loadModels }),
       el(doc,'button',{ type:'button', text:'Test all (silent)', onclick:startTests }),
       el(doc,'button',{ type:'button', text:'Stop tests', onclick:()=>{ tester?.stop(); say('Tests stopped.'); renderList(); } }),
-      el(doc,'button',{ type:'button', text:'Forget key & results', onclick:()=>{ vault.forget(current().id); keyInput.value=''; relayInput.value=''; fp=null; models=[]; selected=null; tester?.stop(); renderList(); say('Key and test results deleted from this origin.'); } })),
+      el(doc,'button',{ type:'button', text:'Forget key & results', onclick:()=>{ vault.forget(current().id); keyInput.value=''; baseInput.value=''; fp=null; models=[]; selected=null; tester?.stop(); renderList(); say('Key and test results deleted from this origin.'); } })),
     el(doc,'label',{ for:'vv-silent', text:' Run silent background tests after loading (uses your provider credits) ' }, silentBox),
     el(doc,'label',{ text:' Max models to test per run ' }, budgetInput),
     progress, filterInput, list, status,
     el(doc,'details',{}, el(doc,'summary',{ text:'What is an API key and how do I get one?' }), help,
-      el(doc,'p',{ text:'An API key is a private code from a provider; it is not your password. Free tiers have limits and vary by region. Tests send a tiny fixed probe to your chosen router only; results are stored without the key. Large catalogs may take a while; you can stop anytime.' })));
+      el(doc,'p',{ text:'An API key is a private code from a provider; it is not your password. For a local open-source router (Ollama) leave the key blank. Tests send a tiny fixed probe to your chosen router only; results are stored without the key.' })));
   providerSel.addEventListener('change',()=>{
     const p=current();
-    relayInput.style.display = p.needsRelay?'':'none';
-    relayNote.style.display = p.needsRelay?'':'none';
-    keyInput.placeholder = `Paste key (${p.keyHint})`;
+    baseInput.style.display = needsOverride()?'':'none';
+    baseNote.style.display = needsOverride()?'':'none';
+    baseNote.textContent = p.relayHint||'';
+    keyInput.placeholder = keyOptional() ? 'Optional for local router (leave blank)' : `Paste key (${p.keyHint})`;
     const sel=vault.loadSelection();
-    if (sel?.provider===p.id && sel.relayUrl) relayInput.value=sel.relayUrl;
+    if (sel?.provider===p.id && sel.relayUrl) baseInput.value=sel.relayUrl;
     const saved=vault.loadKey(p.id); if (saved) keyInput.value=saved;
     models=[]; selected=null; renderList(); say(`${p.label} selected. ${p.free}.`);
   });

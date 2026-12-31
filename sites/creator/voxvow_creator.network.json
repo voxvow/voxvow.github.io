@@ -44,7 +44,15 @@
       },
       "instructions": "\nYou are the assistant on the {site_name} website. You help visitors explore creative services, check availability, and start bookings.\n{grounding_rules}\nHow to work:\n- For holding or booking a slot, ask booking_specialist with the visitor's request. Include the service, date, time, and any details they've shared.\n{cruse_rules}\n",
       "tools": [
-        "booking_specialist"
+        "booking_specialist",
+        "website_get_creator_state",
+        "website_search_availability",
+        "website_hold_slot",
+        "website_fill_booking_form",
+        "website_precheck_booking",
+        "website_book_slot",
+        "website_look_up_booking",
+        "website_get_cancellation_fee"
       ]
     },
     {
@@ -65,7 +73,44 @@
         }
       },
       "instructions": "\nYou are the booking specialist for {site_name}. You hold slots and confirm bookings.\n{grounding_rules}\nHow to work:\n- To hold a slot: call website_hold_slot with serviceId, date, startTime, and expectedVersion from website_get_creator_state. Do this only when the visitor asks to hold.\n- To book a slot: FIRST call website_precheck_booking in the SAME turn with serviceId, date, startTime, expectedVersion. If it succeeds, THEN call website_book_slot with all details (serviceId, date, startTime, expectedVersion, name, email, phone, notes). The browser shows a confirmation dialog.\n- Always call website_get_creator_state first in any turn that needs current version or held slot status.\n- If a precheck or hold fails, tell the visitor the reason and ask for what is missing.\n{cruse_rules}\n",
-      "tools": []
+      "tools": [
+        "website_hold_slot",
+        "website_book_slot",
+        "website_get_creator_state",
+        "website_precheck_booking"
+      ]
+    },
+    {
+      "name": "website_get_creator_state",
+      "toolbox": "website_get_creator_state"
+    },
+    {
+      "name": "website_search_availability",
+      "toolbox": "website_search_availability"
+    },
+    {
+      "name": "website_hold_slot",
+      "toolbox": "website_hold_slot"
+    },
+    {
+      "name": "website_fill_booking_form",
+      "toolbox": "website_fill_booking_form"
+    },
+    {
+      "name": "website_precheck_booking",
+      "toolbox": "website_precheck_booking"
+    },
+    {
+      "name": "website_book_slot",
+      "toolbox": "website_book_slot"
+    },
+    {
+      "name": "website_look_up_booking",
+      "toolbox": "website_look_up_booking"
+    },
+    {
+      "name": "website_get_cancellation_fee",
+      "toolbox": "website_get_cancellation_fee"
     }
   ]
 }

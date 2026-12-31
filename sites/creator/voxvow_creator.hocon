@@ -85,9 +85,7 @@ How to work:
 - For holding or booking a slot, ask booking_specialist with the visitor's request. Include the service, date, time, and any details they've shared.
 {cruse_rules}
 """,
-            "tools": [
-                "booking_specialist"
-            ]
+            "tools": ["booking_specialist", "website_get_creator_state", "website_search_availability", "website_hold_slot", "website_fill_booking_form", "website_precheck_booking", "website_book_slot", "website_look_up_booking", "website_get_cancellation_fee"]
         },
         {
             "name": "booking_specialist",
@@ -114,7 +112,7 @@ How to work:
 - If a precheck or hold fails, tell the visitor the reason and ask for what is missing.
 {cruse_rules}
 """,
-            "tools": []
+            "tools": ["website_hold_slot", "website_book_slot", "website_get_creator_state", "website_precheck_booking"]
         }
     ]
 }
