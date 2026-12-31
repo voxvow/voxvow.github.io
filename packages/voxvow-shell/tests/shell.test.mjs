@@ -76,3 +76,17 @@ test('navModel logged-in shows inline tabs + Sign out', () => {
   assert.deepEqual(m.actions.map(a=>a.label), ['Sign out']);
   assert.ok(m.links.length>=4);
 });
+test('nav links are root-absolute so subpages do not 404', () => {
+  const m=navModel(false);
+  const hrefs=m.links.map(l=>l.href);
+  assert.ok(hrefs.includes('/')); assert.ok(hrefs.includes('/brand/')); assert.ok(hrefs.includes('/dev/'));
+  assert.ok(!hrefs.includes('brand/')); assert.ok(!hrefs.includes('dev/'));
+});
+test('assistantHref override for pages without a local assistant anchor', () => {
+  const m=navModel(true,{ assistantHref:'/#assistant' });
+  assert.ok(m.links.some(l=>l.href==='/#assistant'));
+});
+test('authOff hides auth actions on both states', () => {
+  assert.equal(navModel(false,{ authOff:true }).actions.length, 0);
+  assert.equal(navModel(true,{ authOff:true }).actions.length, 0);
+});

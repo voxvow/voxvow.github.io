@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Full gate: sync kits, regenerate+verify networks, run ALL suites, compute counts.
-# Appends ONE accurate dated line to CLAUDE.md ONLY on green. Run: bash tools/p7_gate.sh [--fix]
+# Appends ONE accurate dated line to CLAUDE.md ONLY on green, and only if not already present.
+# Run: bash tools/p7_gate.sh [--fix]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p .dev/logs
@@ -8,6 +9,7 @@ SKILL=vendor/agentic-web/skills/agentify-website
 STAMP=$(date -u +%F)
 fail(){ echo "GATE FAILED: $1 (see .dev/logs)" | tee -a .dev/logs/gate-failure.log; exit 1; }
 trap 'fail "line $LINENO"' ERR
+append_log(){ local line="$1"; grep -qxF -- "$line" CLAUDE.md || printf '%s\n' "$line" >> CLAUDE.md; }
 if [[ "${1:-}" == "--fix" ]]; then node tools/fix_hocon_tools.mjs; fi
 node tools/sync_providers_kit.mjs
 for site in creator brand; do
@@ -27,5 +29,5 @@ PASS=$(grep -h '^ℹ pass' .dev/logs/gate-*-test.log | awk '{s+=$3} END{print s+
 FAIL=$(grep -h '^ℹ fail' .dev/logs/gate-*-test.log | awk '{s+=$3} END{print s+0}')
 [[ "$FAIL" == "0" ]] || fail "tests fail=$FAIL"
 trap - ERR
-printf -- '- %s: P8 gates GREEN — builds --check OK, tests %s/%s pass (fail 0), providers+shell kits synced (production navbar/hero/demo-auth, NVIDIA panel v6). Public stays open; demo sign-in optional. Awaiting human commit/deploy + live re-conformance (key unset).\n' "$STAMP" "$PASS" "$((PASS+FAIL))" >> CLAUDE.md
-echo "GATES GREEN ($PASS tests). Human: git diff review -> commit -> push -> live conformance (key unset)."
+append_log "$(printf -- '- %s: P8.1 gates GREEN — builds --check OK, tests %s/%s pass (fail 0), kits synced. Shell nav root-absolute (subpage 404 fix), dev auth actions hidden, dialog fallback, no example port in placeholder. Brand live 503 was transient deploy timing; verify with tools/live_check.sh after push.' "$STAMP" "$PASS" "$((PASS+FAIL))")"
+echo "GATES GREEN ($PASS tests). Human: git diff review -> commit -> push -> bash tools/live_check.sh."

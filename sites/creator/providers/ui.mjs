@@ -1,5 +1,5 @@
-// Settings panel v6: NVIDIA-focused, mounts inside #assistant (or dev Settings).
-// Dedup: the runtime's own help card stays; this panel no longer repeats the provider list.
+// Settings panel v7: NVIDIA-focused, mounts inside #assistant (or dev Settings).
+// v7: placeholder carries no literal port (dynamic-ports rule); read .dev/nvidia-relay.url.
 // After picking a model, the visitor presses "Save and start" in the runtime card above.
 // textContent only; keys never logged; panel inputs excluded from the runtime bridge.
 import { PROVIDERS, PROVIDER_ORDER } from './providers.mjs';
@@ -44,7 +44,7 @@ export function mount(root, { doc=globalThis.document, win=globalThis.window, fe
   const status=el(doc,'p',{ role:'status', 'aria-live':'polite', text:'Paste your NVIDIA key and the relay URL printed by tools/nvidia-relay.mjs, then Load models.' });
   const providerSel=el(doc,'select',{ 'aria-label':'Provider' },
     ...PROVIDER_ORDER.map(id=>el(doc,'option',{ value:id, text:PROVIDERS[id].label })));
-  const baseInput=el(doc,'input',{ type:'url', placeholder:'Relay URL from terminal, e.g. http://127.0.0.1:46595/v1', 'aria-label':'Relay / base URL', style:'width:100%' });
+  const baseInput=el(doc,'input',{ type:'url', placeholder:'Relay URL from .dev/nvidia-relay.url (local) or your HTTPS relay', 'aria-label':'Relay / base URL', style:'width:100%' });
   const baseNote=el(doc,'p',{ text:PROVIDERS.nvidia.relayHint });
   const keyInput=el(doc,'input',{ type:'password', autocomplete:'off', spellcheck:'false', 'aria-label':'NVIDIA API key', placeholder:'nvapi-… (never shown, never logged)' });
   const persistBox=el(doc,'input',{ type:'checkbox', id:'vv-persist' });
