@@ -1,0 +1,19 @@
+{
+  "name": "voxvow-shell",
+  "version": "0.1.0",
+  "description": "Dependency-free production app shell for static agentic websites: sticky navbar, hero, demo login/register (labeled not-real-security, salted SHA-256), mobile drawer with 44px touch targets.",
+  "type": "module",
+  "main": "index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./auth": "./auth.mjs",
+    "./shell": "./shell.mjs"
+  },
+  "files": ["auth.mjs", "shell.mjs", "index.mjs"],
+  "scripts": { "test": "node --test tests/*.test.mjs" },
+  "keywords": ["agentic-web", "shell", "navbar", "mobile", "accessibility", "dependency-free"],
+  "author": "Siddhant Kumar",
+  "license": "Apache-2.0",
+  "repository": { "type": "git", "url": "git+https://github.com/voxvow/voxvow.github.io.git", "directory": "packages/voxvow-shell" },
+  "engines": { "node": ">=22" }
+}
