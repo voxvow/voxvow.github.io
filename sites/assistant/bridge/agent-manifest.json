@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "voxvow_creator"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

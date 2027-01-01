@@ -1,17 +1,18 @@
 {
   "name": "voxvow-shell",
   "version": "0.1.0",
-  "description": "Dependency-free production app shell for static agentic websites: sticky navbar, hero, mobile drawer with 44px touch targets. Includes an optional local-only account module for prototyping (disabled on public sites; real accounts belong to an identity provider such as Microsoft Entra External ID).",
+  "description": "Dependency-free production app shell for static agentic websites: sticky navbar with active-page state, landing hero or compact workspace header, theme stylesheet, mobile drawer with 44px touch targets. Optional local-only account module for prototyping, disabled on public sites.",
   "type": "module",
   "main": "index.mjs",
   "exports": {
     ".": "./index.mjs",
     "./auth": "./auth.mjs",
-    "./shell": "./shell.mjs"
+    "./shell": "./shell.mjs",
+    "./theme.css": "./theme.css"
   },
-  "files": ["auth.mjs", "shell.mjs", "index.mjs", "LICENSE", "README.md"],
+  "files": ["auth.mjs", "shell.mjs", "index.mjs", "theme.css", "LICENSE", "README.md"],
   "scripts": { "test": "node --test tests/*.test.mjs" },
-  "keywords": ["agentic-web", "shell", "navbar", "mobile", "accessibility", "dependency-free"],
+  "keywords": ["agentic-web", "shell", "navbar", "mobile", "accessibility", "theme", "dependency-free"],
   "author": "Siddhant Kumar",
   "license": "Apache-2.0",
   "repository": { "type": "git", "url": "git+https://github.com/voxvow/voxvow.github.io.git", "directory": "packages/voxvow-shell" },

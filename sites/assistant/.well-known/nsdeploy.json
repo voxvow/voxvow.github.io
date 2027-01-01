@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "voxvow_creator",
+      "front_man": "voxvow_creator_assistant",
+      "aliases": [
+        "voxvow_creator",
+        "voxvow_creator_assistant"
+      ],
+      "url": "voxvow_creator"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

@@ -1,22 +1,24 @@
-// Production-style app shell v2: sticky navbar, hero, demo login/register, mobile drawer.
-// v2: root-absolute nav links (no subpage 404s); authOff hides auth actions; dialog fallback.
+// App shell v3: sticky navbar, theme stylesheet, landing hero OR compact workspace head.
+// v3: Assistant is a real page (/assistant/), active-link state, theme.css injected.
 // Additive only: never moves runtime DOM; dialog closed by default; no autofocus on load.
-// Demo auth is labeled not-real-security; public assistant stays open (Stage-1 safe).
+// Account module is optional prototyping only and disabled on public surfaces.
 import { createAuth } from './auth.mjs';
-export function navModel(authed, { assistantHref='#assistant', authOff=false } = {}){
-  const links = [
+const norm=p=>{ const s=String(p||'').split('#')[0].split('?')[0]; return s.length>1 ? s.replace(/\/+$/,'') : '/'; };
+export function navModel(authed, { assistantHref='/assistant/', authOff=false, activePath='' } = {}){
+  const base=[
     { label:'Home', href:'/' },
     ...(assistantHref ? [{ label:'Assistant', href:assistantHref }] : []),
     { label:'Brand desk', href:'/brand/' },
     { label:'Dev console', href:'/dev/' },
   ];
+  const links=base.map(l=>({ ...l, current: !!activePath && norm(l.href)===norm(activePath) }));
   const actions = authOff ? [] : authed ? [{ label:'Sign out', action:'logout' }]
                                        : [{ label:'Login', action:'login' }, { label:'Register', action:'register' }];
   return { links, actions };
 }
 const CSS = `
 .vv-nav{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:.5rem;
-  padding:.5rem 1rem;background:rgba(15,23,42,.92);backdrop-filter:blur(6px);color:#e2e8f0;
+  padding:.5rem 1rem;background:rgba(15,23,42,.94);backdrop-filter:blur(6px);color:#e2e8f0;
   border-bottom:1px solid rgba(148,163,184,.25);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 .vv-brand{font-weight:700;color:#fff;text-decoration:none;margin-right:.5rem;min-height:44px;display:inline-flex;align-items:center}
 .vv-links{display:flex;gap:.25rem;flex:1;flex-wrap:wrap}
@@ -47,7 +49,6 @@ const CSS = `
 .vv-dialog .vv-primary{background:#4f46e5;color:#fff}
 .vv-banner{font-size:.85rem;color:#fbbf24;border:1px solid rgba(251,191,36,.4);border-radius:.5rem;padding:.5rem;margin-bottom:.75rem}
 .vv-status{min-height:1.25rem;color:#a5b4fc;margin-top:.5rem}
-.vv-tabs{display:flex;gap:.25rem;flex-wrap:wrap}
 @media (max-width:720px){
   .vv-burger{display:inline-flex}
   .vv-links{display:none;flex-direction:column;width:100%}
@@ -73,9 +74,19 @@ export function mountShell(root, { doc=globalThis.document, win=globalThis.windo
   if (!doc.getElementById('vv-shell-style')){
     const st=doc.createElement('style'); st.id='vv-shell-style'; st.textContent=CSS; doc.head.append(st);
   }
-  const authOff = root.dataset.shellAuth==='off';
-  const heroOn  = root.dataset.shellHero!=='off';
-  const assistantHref = doc.getElementById('assistant') ? '#assistant' : '/#assistant';
+  if (!doc.getElementById('vv-theme')){
+    try{
+      const link=doc.createElement('link');
+      link.id='vv-theme'; link.rel='stylesheet';
+      link.href=new URL('theme.css', import.meta.url).href;
+      doc.head.append(link);
+    }catch{}
+  }
+  const authOff   = root.dataset.shellAuth==='off';
+  const workspace = root.dataset.shellWorkspace==='on';
+  const heroOn    = root.dataset.shellHero!=='off' && !workspace;
+  const assistantHref = root.dataset.assistantHref || '/assistant/';
+  const activePath = win?.location?.pathname || '';
   const auth = createAuth({ store: win?.localStorage, sessionStore: win?.sessionStorage });
   const nav = el(doc,'header',{ class:'vv-nav', role:'banner' });
   const links = el(doc,'nav',{ class:'vv-links', 'aria-label':'Primary' });
@@ -86,9 +97,14 @@ export function mountShell(root, { doc=globalThis.document, win=globalThis.windo
   nav.append(el(doc,'a',{ class:'vv-brand', href:'/', text:'VoxVow' }), burger, links, actions);
   function render(){
     const user = authOff ? null : auth.currentUser();
-    const model = navModel(!!user, { assistantHref, authOff });
+    const model = navModel(!!user, { assistantHref, authOff, activePath });
     links.textContent='';
-    for (const l of model.links) links.append(el(doc,'a',{ href:l.href, text:l.label, onclick:()=>{ nav.classList.remove('vv-open'); burger.setAttribute('aria-expanded','false'); } }));
+    for (const l of model.links){
+      const a=el(doc,'a',{ href:l.href, text:l.label,
+        onclick:()=>{ nav.classList.remove('vv-open'); burger.setAttribute('aria-expanded','false'); } });
+      if (l.current) a.setAttribute('aria-current','page');
+      links.append(a);
+    }
     actions.textContent='';
     if (user) actions.append(el(doc,'span',{ class:'vv-user', text:user }));
     for (const a of model.actions){
@@ -119,9 +135,8 @@ export function mountShell(root, { doc=globalThis.document, win=globalThis.windo
         try {
           if (mode==='register') await auth.register(u,p);
           await auth.login(u,p);
-          status.textContent='Signed in (demo).';
+          status.textContent='Signed in.';
           closeDialog(); render();
-          const target=doc.getElementById('assistant'); if (target) target.scrollIntoView({ behavior:'smooth' });
         } catch (err){
           const map={ 'invalid-username':'Username: 3–32 chars, a–z 0–9 _ . -',
             'invalid-password':'Password: ≥10 chars with a letter and a digit.',
@@ -131,22 +146,27 @@ export function mountShell(root, { doc=globalThis.document, win=globalThis.windo
         }
       });
       dialog=el(doc,'dialog',{ class:'vv-dialog' },
-        el(doc,'p',{ class:'vv-banner', text:'Demo sign-in only — not real security. Accounts live in this browser; nothing sensitive is stored behind them.' }),
-        el(doc,'h2',{ text:'Sign in to VoxVow' }), form, status);
+        el(doc,'p',{ class:'vv-banner', text:'Local prototyping sign-in — not real security. Disabled on public sites.' }),
+        el(doc,'h2',{ text:'Sign in' }), form, status);
       doc.body.append(dialog);
     }
-    dialog.querySelector('h2').textContent = mode==='register' ? 'Create your demo account' : 'Sign in to VoxVow';
+    dialog.querySelector('h2').textContent = mode==='register' ? 'Create account' : 'Sign in';
     status.textContent='';
     showDialog();
   }
   root.append(nav);
-  if (heroOn){
+  if (workspace){
+    root.append(el(doc,'section',{ class:'vv-workspace-head', id:'top' },
+      el(doc,'h1',{ text:'VoxVow Assistant' }),
+      el(doc,'p',{ text:'Speak or type in English or Hindi. Agents discover, negotiate and book — on your own key, only with your consent. Interrupt anytime; bookings always need your Confirm.' })));
+  } else if (heroOn){
     root.append(el(doc,'section',{ class:'vv-hero', id:'top' },
       el(doc,'p',{ text:'Open agentic web · MVP Profile 0.3' }),
       el(doc,'h1',{ text:'Speak. Agents book it for you.' }),
       el(doc,'p',{ text:'Voice-first, multilingual agents that discover, negotiate and book across websites — in your browser, on your own key, only with your consent.' }),
       el(doc,'div',{ class:'vv-cta' },
-        el(doc,'a',{ class:'vv-primary', href:'#assistant', text:'Try the assistant' }),
+        el(doc,'a',{ class:'vv-primary', href:assistantHref, text:'Open the Assistant' }),
+        el(doc,'a',{ class:'vv-ghost', href:'/brand/', text:'See the brand desk' }),
         authOff ? null : el(doc,'button',{ class:'vv-ghost', type:'button', text:'Create account', onclick:()=>openDialog('register') })),
       el(doc,'p',{ class:'vv-trust', text:'BYOK · consent cards · irreversible actions need your confirmation' })));
   }

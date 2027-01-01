@@ -69,7 +69,6 @@ test('forget removes user and session', async () => {
 test('navModel logged-out shows Login/Register, no Sign out', () => {
   const m=navModel(false);
   assert.deepEqual(m.actions.map(a=>a.label), ['Login','Register']);
-  assert.ok(m.links.some(l=>l.href==='#assistant'));
 });
 test('navModel logged-in shows inline tabs + Sign out', () => {
   const m=navModel(true);
@@ -77,14 +76,26 @@ test('navModel logged-in shows inline tabs + Sign out', () => {
   assert.ok(m.links.length>=4);
 });
 test('nav links are root-absolute so subpages do not 404', () => {
-  const m=navModel(false);
-  const hrefs=m.links.map(l=>l.href);
+  const hrefs=navModel(false).links.map(l=>l.href);
   assert.ok(hrefs.includes('/')); assert.ok(hrefs.includes('/brand/')); assert.ok(hrefs.includes('/dev/'));
   assert.ok(!hrefs.includes('brand/')); assert.ok(!hrefs.includes('dev/'));
 });
-test('assistantHref override for pages without a local assistant anchor', () => {
-  const m=navModel(true,{ assistantHref:'/#assistant' });
-  assert.ok(m.links.some(l=>l.href==='/#assistant'));
+test('Assistant is a separate page by default, not an in-page anchor', () => {
+  const hrefs=navModel(false).links.map(l=>l.href);
+  assert.ok(hrefs.includes('/assistant/'));
+  assert.ok(!hrefs.includes('#assistant'));
+});
+test('assistantHref can be overridden or removed', () => {
+  assert.ok(navModel(true,{ assistantHref:'/#assistant' }).links.some(l=>l.href==='/#assistant'));
+  assert.ok(!navModel(true,{ assistantHref:'' }).links.some(l=>l.label==='Assistant'));
+});
+test('activePath marks exactly one current link, ignoring trailing slash and hash', () => {
+  const m=navModel(false,{ activePath:'/assistant' });
+  const cur=m.links.filter(l=>l.current);
+  assert.equal(cur.length,1); assert.equal(cur[0].label,'Assistant');
+  assert.equal(navModel(false,{ activePath:'/' }).links.filter(l=>l.current)[0].label,'Home');
+  assert.equal(navModel(false,{ activePath:'/brand/#x' }).links.filter(l=>l.current)[0].label,'Brand desk');
+  assert.equal(navModel(false).links.filter(l=>l.current).length,0);
 });
 test('authOff hides auth actions on both states', () => {
   assert.equal(navModel(false,{ authOff:true }).actions.length, 0);

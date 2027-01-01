@@ -1,0 +1,79 @@
+/* VoxVow theme: cards, spacing and 44px targets for the app shell and tool panels.
+   Additive only — never hides runtime controls (conformance must still find them). */
+:root{
+  --vv-bg:#0b1220; --vv-surface:#111c31; --vv-surface-2:#16233c;
+  --vv-line:rgba(148,163,184,.22); --vv-text:#e2e8f0; --vv-muted:#94a3b8;
+  --vv-accent:#4f46e5; --vv-accent-2:#6366f1; --vv-ok:#22c55e; --vv-bad:#f87171;
+  --vv-radius:14px; --vv-gap:.6rem;
+}
+.vv-workspace-head{max-width:1100px;margin:1.25rem auto .5rem;padding:0 1rem;color:var(--vv-text)}
+.vv-workspace-head h1{font-size:clamp(1.35rem,3vw,1.9rem);margin:.25rem 0;color:#fff}
+.vv-workspace-head p{margin:.25rem 0;color:var(--vv-muted);max-width:60ch}
+.vv-links a[aria-current="page"]{background:rgba(99,102,241,.22);color:#fff;box-shadow:inset 0 -2px 0 var(--vv-accent-2)}
+
+/* Tool panels become cards */
+.voxvow-providers,.voxvow-convo{
+  max-width:1100px;margin:1rem auto;padding:.9rem 1rem;
+  background:var(--vv-surface);border:1px solid var(--vv-line);border-radius:var(--vv-radius);
+  color:var(--vv-text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  box-shadow:0 1px 2px rgba(2,6,23,.35);
+}
+#assistant .voxvow-providers,#assistant .voxvow-convo{margin:1rem 0}
+.voxvow-providers>summary,.voxvow-convo>summary{
+  cursor:pointer;list-style:none;font-weight:650;font-size:1rem;color:#fff;
+  min-height:44px;display:flex;align-items:center;gap:.5rem;
+}
+.voxvow-providers>summary::-webkit-details-marker,.voxvow-convo>summary::-webkit-details-marker{display:none}
+.voxvow-providers>summary::before,.voxvow-convo>summary::before{content:"▸";color:var(--vv-accent-2);transition:transform .15s}
+.voxvow-providers[open]>summary::before,.voxvow-convo[open]>summary::before{transform:rotate(90deg)}
+.voxvow-providers[open]>summary,.voxvow-convo[open]>summary{margin-bottom:.75rem;border-bottom:1px solid var(--vv-line);padding-bottom:.5rem}
+
+/* Controls: never let buttons collapse into one run-on word */
+.voxvow-providers div,.voxvow-convo div{display:flex;flex-wrap:wrap;gap:var(--vv-gap);align-items:center;margin:.5rem 0}
+.voxvow-providers button,.voxvow-convo button{
+  min-height:44px;padding:0 .95rem;border-radius:10px;border:1px solid var(--vv-line);
+  background:var(--vv-surface-2);color:var(--vv-text);font:inherit;cursor:pointer;
+  transition:background .15s,border-color .15s;
+}
+.voxvow-providers button:hover,.voxvow-convo button:hover{background:#1d2c49;border-color:rgba(148,163,184,.45)}
+.voxvow-providers button:first-of-type,.voxvow-convo button:first-of-type{background:var(--vv-accent);border-color:transparent;color:#fff}
+.voxvow-providers button:first-of-type:hover,.voxvow-convo button:first-of-type:hover{background:var(--vv-accent-2)}
+.voxvow-providers label,.voxvow-convo label{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;margin:.5rem 0;color:var(--vv-muted);font-size:.9rem}
+.voxvow-providers input[type="url"],.voxvow-providers input[type="password"],.voxvow-providers input[type="search"],
+.voxvow-convo input,.voxvow-providers select,.voxvow-convo select{
+  min-height:44px;padding:0 .65rem;border-radius:10px;border:1px solid var(--vv-line);
+  background:#0e1a2e;color:var(--vv-text);font:inherit;box-sizing:border-box;flex:1 1 16rem;width:100%;
+}
+.voxvow-providers input[type="number"]{flex:0 0 6rem;width:6rem}
+.voxvow-providers input[type="checkbox"],.voxvow-convo input[type="checkbox"]{width:18px;height:18px;flex:0 0 auto;accent-color:var(--vv-accent)}
+.voxvow-providers p,.voxvow-convo p{color:var(--vv-muted);font-size:.875rem;line-height:1.5;margin:.5rem 0}
+.voxvow-providers [role="status"],.voxvow-convo [role="status"]{color:#a5b4fc;min-height:1.4rem}
+.voxvow-providers progress,.voxvow-convo progress{width:100%;height:8px;accent-color:var(--vv-accent);margin:.35rem 0}
+.voxvow-providers ul[role="listbox"]{
+  margin:.5rem 0;padding:.25rem;border:1px solid var(--vv-line);border-radius:12px;background:#0e1a2e;
+  max-height:18em;overflow:auto;list-style:none;
+}
+.voxvow-providers ul[role="listbox"] li{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.15rem .35rem;border-radius:8px}
+.voxvow-providers ul[role="listbox"] li:hover{background:rgba(99,102,241,.12)}
+.voxvow-providers ul[role="listbox"] button{flex:1 1 auto;text-align:left;background:transparent;border:0;min-height:40px;padding:0 .4rem}
+.voxvow-providers ul[role="listbox"] button[aria-selected="true"]{color:#fff;font-weight:650}
+.voxvow-providers ul[role="listbox"] span{color:var(--vv-muted);font-size:.82rem;white-space:nowrap}
+.voxvow-providers details details,.voxvow-convo details details{margin-top:.75rem;border-top:1px solid var(--vv-line);padding-top:.5rem}
+.voxvow-providers details details>summary,.voxvow-convo details details>summary{font-size:.9rem;font-weight:550;color:var(--vv-muted);min-height:40px}
+
+/* Runtime harmony: bigger targets, calmer hints. Nothing is hidden. */
+#assistant .ns-input,#assistant .ns-send{min-height:44px}
+#assistant .ns-send{padding:0 1.1rem;border-radius:10px}
+#assistant .ns-hint{font-size:.8rem;line-height:1.5;opacity:.85}
+#assistant .ns-msgs{line-height:1.55}
+#assistant .ns-msg{border-radius:12px}
+
+@media (max-width:720px){
+  .voxvow-providers,.voxvow-convo{margin:.75rem .5rem;padding:.75rem}
+  .voxvow-providers div,.voxvow-convo div{gap:.5rem}
+  .voxvow-providers button,.voxvow-convo button{flex:1 1 calc(50% - .5rem)}
+  .voxvow-providers ul[role="listbox"] li{flex-direction:column;align-items:flex-start;gap:.15rem}
+}
+@media (prefers-reduced-motion:reduce){
+  .voxvow-providers *,.voxvow-convo *,.vv-nav *{transition:none!important}
+}
