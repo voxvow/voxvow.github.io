@@ -17,7 +17,7 @@ conforming to the [Worldwide Agentic Web MVP specification](https://github.com/c
 - Account: `https://voxvow.github.io/account/`
 - Brand campaign desk: `https://voxvow.github.io/brand/`
 - Developer console (demo-only gate): `https://voxvow.github.io/dev/`
-- Tests: 27 creator + 11 brand + 5 dev + 5 voice kit + 24 providers kit + 21 shell kit + 12 auth kit + 36 convo kit = 141 green.
+- Tests: 27 creator + 11 brand + 5 dev + 5 voice kit + 24 providers kit + 21 shell kit + 12 auth kit + 36 convo kit + 14 persistence = 155 green.
 
 ## What is here
 
@@ -103,6 +103,7 @@ where feasible.
 - The assistant sends your messages and the page data it reads to **your chosen LLM provider**.
 - Speech recognition uses the browser's speech service (Chrome: Google servers).
 - Conversation mode uses your microphone only after you press Start; the site stores no audio. Interrupting the assistant is safe: bookings still need your physical Confirm.
+- Bookings are stored in your own browser only (no server database yet). You can delete them at any time; clearing site data removes them permanently.
 - Your API key stays in origin-scoped browser storage, attached only to requests to your router.
 - Accounts are off until an identity provider is configured. Real sign-up/sign-in works on this static host via OIDC Authorization Code + PKCE (e.g. Microsoft Entra External ID); no fake accounts are ever shown.
 - NVIDIA NIM keys are used only via a relay you choose (NVIDIA blocks direct browser calls); background model tests send a tiny probe to that relay and store results without the key.

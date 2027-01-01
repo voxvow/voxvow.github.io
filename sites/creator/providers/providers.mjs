@@ -1,7 +1,7 @@
 // Provider registry + pure request builders. CLOUD API PROVIDERS ONLY (product decision:
 // no local-download engines). No DOM, no network here.
 // Keys attach only to the selected router host, never in URLs (spec §4).
-// browser: 'ok' = measured browser CORS (tools/probe_providers.sh, 2027-01-02)
+// browser: 'ok' = measured browser CORS (tools/probe_providers.sh v2, 2027-01-02)
 //          'relay' = measured NO CORS, needs your relay | 'unverified' = not yet measured.
 // tier: 'free-tier' | 'credits' | 'paid' | 'byok'.
 export const DEFAULT_SILENT_TESTS = false;   // spending visitor credits must be opt-in
@@ -32,9 +32,9 @@ export const PROVIDERS = Object.freeze({
                 style:'openai', auth:'bearer', tier:'paid', browser:'ok', openSource:false,
                 keyUrl:'https://platform.openai.com/api-keys', keyHint:'sk-…', free:'Billing required' },
   anthropic:  { id:'anthropic', label:'Anthropic — paid', baseUrl:'https://api.anthropic.com/v1',
-                style:'anthropic', auth:'anthropic', tier:'paid', browser:'unverified', openSource:false,
+                style:'anthropic', auth:'anthropic', tier:'paid', browser:'ok', openSource:false,
                 keyUrl:'https://console.anthropic.com/settings/keys', keyHint:'sk-ant-…', free:'Billing required',
-                relayHint:'Sends the browser-access header. First probe was inconclusive (preflight lacked its required headers); re-run tools/probe_providers.sh before relying on direct browser calls.' },
+                relayHint:'Browser calls measured OK once the preflight included anthropic-version and the browser-access header, which this kit always sends.' },
   custom:     { id:'custom', label:'Custom API (LiteLLM, self-hosted Otari, vLLM)', baseUrl:'',
                 style:'openai', auth:'bearer-optional', tier:'byok', browser:'unverified', needsBase:true, openSource:true,
                 keyUrl:'https://docs.litellm.ai/', keyHint:'API key, or leave blank if your relay is open', free:'Your infrastructure',

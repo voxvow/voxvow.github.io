@@ -142,7 +142,7 @@ test('measured browser flags match the 2027-01-02 probe', () => {
   assert.equal(PROVIDERS.openai.browser,'ok');          // measured: ACAO echoes origin
   assert.equal(PROVIDERS.otari.browser,'ok');
   assert.equal(PROVIDERS.openrouter.browser,'ok');
-  assert.equal(PROVIDERS.anthropic.browser,'unverified'); // first probe inconclusive
+  assert.equal(PROVIDERS.anthropic.browser,'ok');       // measured: 200 + ACAO * (probe v2)
 });
 test('free cloud tiers exist without any download; paid excluded', () => {
   const free=PROVIDER_ORDER.map(id=>PROVIDERS[id]).filter(isFree).map(p=>p.id);
