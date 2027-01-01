@@ -39,4 +39,5 @@ Thumbs.db
 !/README.md
 !/requirements.txt
 !**/LICENSE.txt
+!/packages/*/README.md
 agentic-web/

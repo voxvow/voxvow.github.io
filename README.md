@@ -108,7 +108,7 @@ where feasible.
 3. [x] Brand peer site (`/brand/`) + bridge linking + cross-site checks
 4. [x] Spec §6 interoperability proofs (private-context + failure paths)
 5. [x] Public HTTPS hosting on GitHub Pages (automatic CORS)
-6. [ ] Community: Agentic Websites directory listing; publish the voice kit (in progress)
+6. [ ] Community: Agentic Websites directory listing; publish the voice, providers and shell kits (in progress)
 
 ## License
 
