@@ -6,9 +6,7 @@
   <title>VoxVow Creator — Voice-First Portfolio & Booking</title>
   <meta name="description" content="Voice-first creator portfolio with booking. Services: brand strategy, content audit, voice coaching, campaign review, quick consult.">
   <link rel="stylesheet" href="styles.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="fonts-local.css">
 </head>
 <body>
 <script type="module" src="shell/index.mjs"></script>
@@ -21,9 +19,9 @@
           <span class="logo-text">VoxVow Creator</span>
         </a>
         <nav class="main-nav" aria-label="Main navigation">
-          <a href="#services" class="nav-link">Services</a>
-          <a href="#booking" class="nav-link">Book</a>
-          <a href="#assistant" class="nav-link">Ask</a>
+          <a href="/services/" class="nav-link">Services</a>
+          <a href="/assistant/" class="nav-link">Book</a>
+          <a href="/account/" class="nav-link">Account</a>
         </nav>
       </div>
     </div>
@@ -36,8 +34,8 @@
         <h1 id="hero-title" class="hero-title">Voice-First Creative Services</h1>
         <p class="hero-subtitle">Book sessions by voice or text. Hindi & English supported.</p>
         <div class="hero-actions">
-          <a href="#services" class="btn btn-primary">View Services</a>
-          <a href="#booking" class="btn btn-secondary">Book a Session</a>
+          <a href="/services/" class="btn btn-primary">View Services</a>
+          <a href="/assistant/" class="btn btn-secondary">Book a Session</a>
         </div>
       </div>
     </section>
@@ -162,9 +160,10 @@
               <dt>Status</dt><dd id="lb-status"></dd>
             </dl>
             <button type="button" id="btn-cancel-booking" class="btn btn-danger">Cancel Booking</button>
+            <p style="margin-top:.75rem"><a href="/account/">View all bookings</a></p>
           </div>
           <div id="no-booking" class="empty-state">
-            <p>No booking in this session.</p>
+            <p>No bookings yet. <a href="/account/">See your booking history</a>.</p>
           </div>
         </div>
       </div>
@@ -188,8 +187,8 @@
             <p>Allowed up to 1 hour before (subject to availability).</p>
           </article>
           <article class="policy-card">
-            <h3>Demo Note</h3>
-            <p>This is a demo. No real bookings or payments processed.</p>
+            <h3>Your data</h3>
+            <p>Bookings are stored in your own browser. Delete them any time from your account page.</p>
           </article>
         </div>
       </div>
@@ -213,7 +212,7 @@
 
   <footer class="site-footer">
     <div class="container">
-      <p>&copy; 2026 VoxVow Creator. <a href="#policies">Policies</a> · <a href="mailto:book@voxvow.example">Contact</a></p>
+      <p>&copy; 2026–2027 VoxVow. <a href="/#policies">Policies</a> · <a href="/account/">Account</a> · <a href="mailto:stjl093@gmail.com">Contact</a></p>
     </div>
   </footer>
 
@@ -223,17 +222,6 @@
   <script type="module" src="site.js"></script>
 
 <div data-voxvow-providers></div>
-
-
-
-
-
-
-
-
-
-
-
 
 <script type="module" src="providers/index.mjs"></script>
 
