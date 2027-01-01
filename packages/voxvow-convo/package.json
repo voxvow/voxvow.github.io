@@ -1,0 +1,15 @@
+{
+  "name": "voxvow-convo",
+  "version": "0.1.0",
+  "description": "Dependency-free full-duplex voice conversation kit: STT to agent to TTS with barge-in, echo-guarded VAD, sentence-chunked speech, and physical-only confirmation handling.",
+  "type": "module",
+  "main": "index.mjs",
+  "exports": { ".": "./index.mjs", "./protocol": "./protocol.mjs", "./vad": "./vad.mjs" },
+  "files": ["protocol.mjs", "vad.mjs", "index.mjs", "LICENSE", "README.md"],
+  "scripts": { "test": "node --test tests/*.test.mjs" },
+  "keywords": ["agentic-web", "voice", "full-duplex", "barge-in", "stt", "tts", "dependency-free"],
+  "author": "Siddhant Kumar",
+  "license": "Apache-2.0",
+  "repository": { "type": "git", "url": "git+https://github.com/voxvow/voxvow.github.io.git", "directory": "packages/voxvow-convo" },
+  "engines": { "node": ">=22" }
+}

@@ -12,6 +12,7 @@ trap 'fail "line $LINENO"' ERR
 append_log(){ local line="$1"; grep -qxF -- "$line" CLAUDE.md || printf '%s\n' "$line" >> CLAUDE.md; }
 if [[ "${1:-}" == "--fix" ]]; then node tools/fix_hocon_tools.mjs; fi
 node tools/sync_providers_kit.mjs
+node tools/sync_convo_kit.mjs
 for site in creator brand; do
   hocon="sites/$site/voxvow_$site.hocon"; man="sites/$site/agent-manifest.json"
   node "$SKILL/scripts/build_network.mjs" "$hocon" --manifest "$man" 2>&1 | tee ".dev/logs/gate-$site-regen.log"
@@ -24,7 +25,9 @@ node --test "sites/dev/tests/*.test.mjs"     2>&1 | tee .dev/logs/gate-dev-test.
 node --test "packages/voxvow-voice/tests/*.test.mjs"     2>&1 | tee .dev/logs/gate-voice-test.log
 node --test "packages/voxvow-providers/tests/*.test.mjs" 2>&1 | tee .dev/logs/gate-providers-test.log
 node --test "packages/voxvow-shell/tests/*.test.mjs"     2>&1 | tee .dev/logs/gate-shell-test.log
+node --test "packages/voxvow-convo/tests/*.test.mjs" 2>&1 | tee .dev/logs/gate-convo-test.log
 node tools/sync_providers_kit.mjs --check
+node tools/sync_convo_kit.mjs --check
 PASS=$(grep -h '^ℹ pass' .dev/logs/gate-*-test.log | awk '{s+=$3} END{print s+0}')
 FAIL=$(grep -h '^ℹ fail' .dev/logs/gate-*-test.log | awk '{s+=$3} END{print s+0}')
 [[ "$FAIL" == "0" ]] || fail "tests fail=$FAIL"

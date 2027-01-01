@@ -14,7 +14,7 @@ conforming to the [Worldwide Agentic Web MVP specification](https://github.com/c
 - Creator: `https://voxvow.github.io/`
 - Brand campaign desk: `https://voxvow.github.io/brand/`
 - Developer console (demo-only gate): `https://voxvow.github.io/dev/`
-- Tests: 27 creator + 11 brand + 5 dev + 5 voice kit + 19 providers kit + 17 shell kit = 84 green.
+- Tests: 27 creator + 11 brand + 5 dev + 5 voice kit + 19 providers kit + 17 shell kit + 28 convo kit = 112 green.
 
 ## What is here
 
@@ -26,6 +26,7 @@ conforming to the [Worldwide Agentic Web MVP specification](https://github.com/c
 | `packages/voxvow-voice/` | Reusable, dependency-free Web Speech kit (hi-IN / en-IN): STT, TTS, ARIA live regions, typing fallback. Voice proposes; the human confirms irreversible actions. |
 | `packages/voxvow-providers/` | BYOK provider panel: NVIDIA-first model catalog + silent tester; the key stays in the browser. |
 | `packages/voxvow-shell/` | Production navbar and hero with a responsive mobile drawer; optional local-only account module for prototyping, disabled on public sites. |
+| `packages/voxvow-convo/` | Full-duplex conversation: talk and interrupt (barge-in), echo-guarded VAD, sentence-chunked speech; confirmations stay physical. |
 | `tools/voxvow` | Local process manager: dynamic free ports, linked sites, logs, autostart. |
 | `requirements.txt` | Optional dev-only tooling note (the app has no Python runtime dependency). |
 
@@ -78,6 +79,7 @@ node --test "sites/dev/tests/*.test.mjs"
 node --test "packages/voxvow-voice/tests/*.test.mjs"
 node --test "packages/voxvow-providers/tests/*.test.mjs"
 node --test "packages/voxvow-shell/tests/*.test.mjs"
+node --test "packages/voxvow-convo/tests/*.test.mjs"
 ```
 
 Use an API key with a low spending limit for local demos.
@@ -97,6 +99,7 @@ where feasible.
 - Full voice: Chrome / Edge. Safari: partial speech recognition. Firefox: typing fallback.
 - The assistant sends your messages and the page data it reads to **your chosen LLM provider**.
 - Speech recognition uses the browser's speech service (Chrome: Google servers).
+- Conversation mode uses your microphone only after you press Start; the site stores no audio. Interrupting the assistant is safe: bookings still need your physical Confirm.
 - Your API key stays in origin-scoped browser storage, attached only to requests to your router.
 - Public pages have no accounts yet; real accounts (Microsoft Entra External ID) arrive with the cloud phase. The optional local account module is disabled on public sites.
 - NVIDIA NIM keys are used only via a relay you choose (NVIDIA blocks direct browser calls); background model tests send a tiny probe to that relay and store results without the key.
@@ -108,7 +111,7 @@ where feasible.
 3. [x] Brand peer site (`/brand/`) + bridge linking + cross-site checks
 4. [x] Spec §6 interoperability proofs (private-context + failure paths)
 5. [x] Public HTTPS hosting on GitHub Pages (automatic CORS)
-6. [ ] Community: Agentic Websites directory listing; publish the voice, providers and shell kits (in progress)
+6. [ ] Community: Agentic Websites directory listing; publish the voice, providers, shell and convo kits (in progress)
 
 ## License
 
