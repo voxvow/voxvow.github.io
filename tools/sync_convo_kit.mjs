@@ -1,9 +1,11 @@
-// Syncs the convo kit into each site (byte-idempotent). Usage: node tools/sync_convo_kit.mjs [--check]
+// Syncs the convo kit into each site (byte-idempotent) with runtime-pinned selectors.
+// Usage: node tools/sync_convo_kit.mjs [--check]
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
 const SRC='packages/voxvow-convo', DEST='convo', FILES=['protocol.mjs','vad.mjs','index.mjs'];
 const SITES=['sites/creator','sites/brand','sites/dev'];
 const TAG='<script type="module" src="convo/index.mjs"></script>';
-const MARK='data-voxvow-convo', MARKTAG=`<div ${MARK}></div>`;
+const MARK='data-voxvow-convo';
+const MARKTAG='<div data-voxvow-convo data-chat-input="#ns-input" data-send="#ns-send" data-reply-selector=".ns-msg.bot"></div>';
 const check=process.argv.includes('--check');
 let drift=0;
 for (const s of SITES){
@@ -16,7 +18,7 @@ for (const s of SITES){
     }
     const html=readFileSync(idx,'utf8');
     if (html.split(TAG).length-1!==1){ console.error(`DRIFT convo script in ${idx}`); drift++; }
-    if (!html.includes(MARK)){ console.error(`DRIFT convo marker in ${idx}`); drift++; }
+    if (html.split(MARKTAG).length-1!==1){ console.error(`DRIFT convo marker attrs in ${idx}`); drift++; }
     continue;
   }
   mkdirSync(`${s}/${DEST}`,{ recursive:true });
@@ -32,12 +34,13 @@ for (const s of SITES){
   });
   const first=html.indexOf(TAG);
   if (first!==-1){ html=html.slice(0,first+TAG.length)+html.slice(first+TAG.length).split(TAG).join(''); }
+  html=html.replace(/<div data-voxvow-convo[^>]*><\/div>/g, MARKTAG);
   const hasM=html.includes(MARK), hasS=html.includes(TAG);
   if (!hasM && !hasS) html=html.replace(/<\/body>/i,`\n${MARKTAG}\n${TAG}\n</body>`);
   else if (!hasM)     html=html.replace(/<\/body>/i,`\n${MARKTAG}\n</body>`);
   else if (!hasS)     html=html.replace(/<\/body>/i,`\n${TAG}\n</body>`);
   if (!html.endsWith('\n')) html+='\n';
   writeFileSync(idx,html);
-  console.log(`OK ${s}: convo synced (default OFF)`);
+  console.log(`OK ${s}: convo synced (default OFF, runtime selectors pinned)`);
 }
 if (check){ if (drift){ console.error(`${drift} drift(s).`); process.exit(1); } console.log('CONVO SYNC CHECK OK'); }

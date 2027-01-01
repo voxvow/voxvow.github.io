@@ -2,12 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createProtocol, splitSentences, nextBackoff, shouldAcceptTranscript } from '../protocol.mjs';
 import { createVad } from '../vad.mjs';
-import { findChatControls, readOptsFromHost } from '../index.mjs';
+import { findChatControls, readOptsFromHost, buttonLabel, pickReplyNodes, isTurnActive,
+         DEFAULT_REPLY_SELECTOR, DEFAULT_CONFIRM_SELECTOR } from '../index.mjs';
 function mk(){ const events=[]; const p=createProtocol({ onEvent:e=>events.push(e) }); return { p, events, of:t=>events.filter(e=>e.type===t) }; }
 function stub(tag, o={}){
-  const { label='', placeholder='', type='text', panel=false, dialog=false, text='', parent=null } = o;
+  const { label='', placeholder='', title='', type='text', panel=false, dialog=false, text='', parent=null } = o;
   return { tagName:tag, type, placeholder, textContent:text, parentElement:parent,
-    getAttribute:k=> k==='aria-label'?label:(k==='type'?type:null),
+    getAttribute:k=> k==='aria-label'?label:(k==='type'?type:(k==='title'?title:null)),
     closest:sel=>{
       if (/voxvow-/.test(sel)) return panel?{}:null;
       if (/dialog/.test(sel)) return dialog?{}:null;
@@ -116,13 +117,13 @@ test('vad echo guard: TTS raises threshold and blocks the first 250ms', () => {
   assert.equal(v.feed(0.20,1400,tts).onset, false);
   assert.equal(v.feed(0.20,1700,tts).onset, true);
 });
-test('vad threshold readable/settable; invalid ignored; onset still needs sustained frames', () => {
+test('vad threshold readable/settable; invalid ignored; onset needs sustained frames', () => {
   const v=createVad({ threshold:0.06, onsetMs:280 });
   assert.equal(v.threshold, 0.06);
   v.setThreshold(0.20); assert.equal(v.threshold, 0.20);
-  assert.equal(v.feed(0.10,0).onset, false);    // below new threshold
-  assert.equal(v.feed(0.30,300).onset, false);  // starts the onset window
-  assert.equal(v.feed(0.30,600).onset, true);   // sustained >= 280ms
+  assert.equal(v.feed(0.10,0).onset, false);
+  assert.equal(v.feed(0.30,300).onset, false);
+  assert.equal(v.feed(0.30,600).onset, true);
   v.threshold='bad'; assert.equal(v.threshold, 0.20);
   v.threshold=0;     assert.equal(v.threshold, 0.20);
 });
@@ -171,4 +172,50 @@ test('readOptsFromHost maps data attributes and validates the timeout', () => {
   assert.deepEqual(readOptsFromHost(host), { replySelector:'.a', confirmSelector:'dialog[open]', chatInputSelector:'#c', sendSelector:'#s', replyTimeoutMs:90000 });
   assert.deepEqual(readOptsFromHost({ getAttribute:()=>null }), {});
   assert.deepEqual(readOptsFromHost({ getAttribute:k=>k==='data-reply-timeout-ms'?'10':null }), {});
+});
+test('buttonLabel reads text, aria-label and title (runtime Send button has no aria-label)', () => {
+  assert.equal(buttonLabel(stub('BUTTON',{ text:'Send' })), 'Send');
+  assert.equal(buttonLabel(stub('BUTTON',{ text:'', label:'Send message' })), 'Send message');
+  assert.equal(buttonLabel(stub('BUTTON',{ text:'', title:'Send a new request' })), 'Send a new request');
+});
+test('findChatControls finds the runtime input and Send button beside a mic button', () => {
+  const mic=stub('BUTTON',{ text:'🎙' });
+  const send=stub('BUTTON',{ text:'Send', type:'submit' });
+  const bar={ querySelectorAll:()=>[mic,send], parentElement:null };
+  const input=stub('INPUT',{ placeholder:'Type a request…', parent:bar });
+  const doc={ querySelectorAll:sel=> sel.includes('input') ? [input] : [mic,send] };
+  const c=findChatControls(doc);
+  assert.equal(c.input, input); assert.equal(c.send, send);
+});
+test('explicit selectors still work while the turn button reads Update', () => {
+  const input=stub('INPUT',{ placeholder:'Add guidance while the agents work…' });
+  const update=stub('BUTTON',{ text:'Update', type:'submit' });
+  const doc={ querySelector:s=> s==='#ns-input'?input:(s==='#ns-send'?update:null), querySelectorAll:()=>[] };
+  const c=findChatControls(doc, null, { chatInputSelector:'#ns-input', sendSelector:'#ns-send' });
+  assert.equal(c.send, update);
+});
+test('explicit selectors reject elements inside our panels or dialogs', () => {
+  const input=stub('INPUT',{ panel:true });
+  const send=stub('BUTTON',{ text:'Send' });
+  const doc={ querySelector:s=> s==='#i'?input:(s==='#s'?send:null), querySelectorAll:()=>[] };
+  assert.equal(findChatControls(doc, null, { chatInputSelector:'#i', sendSelector:'#s' }), null);
+});
+test('pickReplyNodes excludes the pre-existing welcome/previous bubbles', () => {
+  const welcome={}, older={}, fresh={};
+  const baseline=new Set([welcome, older]);
+  assert.deepEqual(pickReplyNodes([welcome, older, fresh], baseline), [fresh]);
+  assert.deepEqual(pickReplyNodes([welcome], baseline), []);
+});
+test('isTurnActive reads the closest data-turn-active flag', () => {
+  const bar=v=>({ getAttribute:k=>k==='data-turn-active'?v:null });
+  const mkInput=v=>({ closest:sel=> sel==='[data-turn-active]' ? bar(v) : null });
+  assert.equal(isTurnActive(mkInput('true')), true);
+  assert.equal(isTurnActive(mkInput('false')), false);
+  assert.equal(isTurnActive({ closest:()=>null }), false);
+});
+test('default reply selector covers the runtime bot message class', () => {
+  assert.ok(DEFAULT_REPLY_SELECTOR.includes('.ns-msg.bot'));
+});
+test('default confirm selector covers the runtime confirm card action', () => {
+  assert.ok(DEFAULT_CONFIRM_SELECTOR.includes('[data-act="confirm"]'));
 });

@@ -4,12 +4,36 @@
   "description": "Dependency-free multilingual Web Speech kit (hi-IN / en-IN): STT, TTS, ARIA live regions, typing fallback. Voice proposes; the human confirms irreversible actions.",
   "type": "module",
   "main": "src/index.js",
-  "exports": { ".": "./src/index.js" },
-  "files": ["src"],
-  "scripts": { "test": "node --test \"tests/*.test.mjs\"" },
-  "keywords": ["web-speech", "speech-recognition", "speech-synthesis", "multilingual", "hi-IN", "en-IN", "aria", "accessibility", "agentic-web"],
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "keywords": [
+    "web-speech",
+    "speech-recognition",
+    "speech-synthesis",
+    "multilingual",
+    "hi-IN",
+    "en-IN",
+    "aria",
+    "accessibility",
+    "agentic-web"
+  ],
   "author": "Siddhant Kumar",
   "license": "Apache-2.0",
-  "repository": { "type": "git", "url": "git+https://github.com/voxvow/voxvow.github.io.git", "directory": "packages/voxvow-voice" },
-  "engines": { "node": ">=22" }
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/voxvow/voxvow.github.io.git",
+    "directory": "packages/voxvow-voice"
+  },
+  "engines": {
+    "node": ">=22"
+  }
 }

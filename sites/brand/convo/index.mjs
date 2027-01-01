@@ -1,15 +1,19 @@
-// Full-duplex conversation kit v3. Default OFF; mic only after an explicit click.
+// Full-duplex conversation kit v4. Default OFF; mic only after an explicit click.
 // Additive: never edits the runtime; never clicks confirmation/consent/booking buttons.
+// v4: real runtime markup (.ns-msg.bot, #ns-input, #ns-send, [data-act="confirm"]),
+// baseline reply snapshot, and turn-active gating so barge-in starts a NEW request.
 import { createProtocol, shouldAcceptTranscript } from './protocol.mjs';
 import { createVad } from './vad.mjs';
 export { createProtocol, splitSentences, nextBackoff, shouldAcceptTranscript } from './protocol.mjs';
 export { createVad } from './vad.mjs';
 const PANEL='.voxvow-providers,.voxvow-convo,.voxvow-shell';
 const DIALOG='dialog,[role="dialog"],[data-confirm],[data-consent]';
-const MESSAGE_RE=/message|ask|type|say|chat|speak|संदेश|पूछ|बात/i;
+const MESSAGE_RE=/message|ask|type|say|chat|speak|request|संदेश|पूछ|बात/i;
 const SEND_RE=/send|ask|➤|→|भेज/i;
 const BLOCK_RE=/confirm|cancel|approve|decline|allow|deny|book|hold|pay|order|purchase|submit|save|delete|remove/i;
 const NON_TEXT=new Set(['password','number','date','time','email','checkbox','radio','url','file','range','color','hidden']);
+export const DEFAULT_REPLY_SELECTOR='[data-role="assistant"],[data-author="assistant"],.msg-assistant,.assistant-message,[data-message="assistant"],.ns-msg.bot';
+export const DEFAULT_CONFIRM_SELECTOR='dialog[open],[role="dialog"],[data-confirm],[data-consent],[data-act="confirm"]';
 function el(doc, tag, attrs={}, ...kids){
   const n=doc.createElement(tag);
   for (const [k,v] of Object.entries(attrs)){
@@ -22,7 +26,7 @@ function el(doc, tag, attrs={}, ...kids){
 }
 export function isVisible(n){
   if (!n || typeof n.getClientRects!=='function') return false;
-  if (n.getClientRects().length===0) return false;   // works for position:fixed
+  if (n.getClientRects().length===0) return false;
   const cs=(typeof getComputedStyle==='function')?getComputedStyle(n):null;
   return !cs || (cs.display!=='none' && cs.visibility!=='hidden' && cs.opacity!=='0');
 }
@@ -37,9 +41,18 @@ export function readOptsFromHost(host){
   if (Number.isFinite(t) && t>=5000) o.replyTimeoutMs=t;
   return o;
 }
-const labelOf=n=>((n.placeholder||'')+' '+((n.getAttribute&&n.getAttribute('aria-label'))||'')).trim();
-const isTextarea=n=>String(n.tagName||'').toUpperCase()==='TEXTAREA';
-function blocked(n){ return !!(n.closest && (n.closest(PANEL)||n.closest(DIALOG))); }
+const attrOf=(n,k)=>(n&&typeof n.getAttribute==='function')?(n.getAttribute(k)||''):'';
+const labelOf=n=>((n&&n.placeholder||'')+' '+attrOf(n,'aria-label')).trim();
+export const buttonLabel=n=>((n&&n.textContent||'')+' '+attrOf(n,'aria-label')+' '+attrOf(n,'title')).trim();
+const isTextarea=n=>String((n&&n.tagName)||'').toUpperCase()==='TEXTAREA';
+function blocked(n){ return !!(n&&n.closest && (n.closest(PANEL)||n.closest(DIALOG))); }
+export function pickReplyNodes(nodes, baseline){
+  return [...nodes].filter(n=>!baseline.has(n));
+}
+export function isTurnActive(input){
+  const bar=input&&input.closest&&input.closest('[data-turn-active]');
+  return !!bar && attrOf(bar,'data-turn-active')==='true';
+}
 function containersFor(input, scope){
   const out=[];
   const form=input.closest&&input.closest('form'); if (form) out.push(form);
@@ -51,22 +64,27 @@ function containersFor(input, scope){
 function findSendFor(input, scope){
   for (const c of containersFor(input, scope)){
     if (!c || typeof c.querySelectorAll!=='function') continue;
-    const btns=[...c.querySelectorAll('button')].filter(b=>!blocked(b) && !BLOCK_RE.test(labelOf(b)));
-    const named=btns.find(b=>SEND_RE.test(labelOf(b)));
+    const btns=[...c.querySelectorAll('button')].filter(b=>!blocked(b) && !BLOCK_RE.test(buttonLabel(b)));
+    const named=btns.find(b=>SEND_RE.test(buttonLabel(b)));
     if (named) return named;
     if (btns.length===1 && btns[0].type==='submit') return btns[0];
   }
   return null;
 }
+function queryIn(scope, doc, sel){
+  if (scope && typeof scope.querySelector==='function'){ const n=scope.querySelector(sel); if (n) return n; }
+  if (doc && typeof doc.querySelector==='function') return doc.querySelector(sel);
+  return null;
+}
 export function findChatControls(doc, root, opts={}){
   const scope=root||doc;
-  if (opts.chatInputSelector && opts.sendSelector && typeof scope.querySelector==='function'){
-    const i=scope.querySelector(opts.chatInputSelector), b=scope.querySelector(opts.sendSelector);
-    if (i && b) return { input:i, send:b };
+  if (opts.chatInputSelector && opts.sendSelector){
+    const i=queryIn(scope, doc, opts.chatInputSelector), b=queryIn(scope, doc, opts.sendSelector);
+    if (i && b && !blocked(i) && !blocked(b) && !BLOCK_RE.test(buttonLabel(b))) return { input:i, send:b };
   }
   const usable=[...scope.querySelectorAll('input,textarea')].filter(i=>{
     if (blocked(i)) return false;
-    const type=String((i.getAttribute&&i.getAttribute('type'))||i.type||'text').toLowerCase();
+    const type=String(attrOf(i,'type')||i.type||'text').toLowerCase();
     if (NON_TEXT.has(type)) return false;
     return isTextarea(i) || type==='text' || type==='search';
   });
@@ -88,6 +106,8 @@ export function mountConvo(root, { doc=globalThis.document, win=globalThis.windo
   root.dataset.vvConvoMounted='1';
   const SR = win && (win.SpeechRecognition || win.webkitSpeechRecognition);
   const replyTimeoutMs = opts.replyTimeoutMs || 60000;
+  const replySelector = opts.replySelector || DEFAULT_REPLY_SELECTOR;
+  const confirmSelector = opts.confirmSelector || DEFAULT_CONFIRM_SELECTOR;
   const status=el(doc,'p',{ role:'status','aria-live':'polite', text:'Conversation mode is off. Turn it on to talk hands-free; you can interrupt at any time.' });
   const langSel=el(doc,'select',{ 'aria-label':'Conversation language' },
     el(doc,'option',{ value:'en-IN', text:'English (India)' }), el(doc,'option',{ value:'hi-IN', text:'हिन्दी (भारत)' }));
@@ -101,7 +121,7 @@ export function mountConvo(root, { doc=globalThis.document, win=globalThis.windo
   root.append(panel);
   let mic=null, ctx=null, analyser=null, raf=0, rec=null, recBackoff=0, enabled=false;
   let ttsActive=false, ttsStartedAt=0, queue=[], speaking=false, currentGen=0;
-  let replyWatch=null, dialogWatch=null, settleTimer=0, speakToken=0, lastBargeAt=-1e9;
+  let replyWatch=null, dialogWatch=null, turnWatch=null, settleTimer=0, idleTimer=0, speakToken=0, lastBargeAt=-1e9;
   const replyBuf=new Map();
   const vad=createVad({ threshold:parseFloat(sensSel.value) });
   sensSel.addEventListener('change',()=>{ vad.setThreshold(parseFloat(sensSel.value)); });
@@ -112,40 +132,67 @@ export function mountConvo(root, { doc=globalThis.document, win=globalThis.windo
     if (e.type==='stopSpeech') stopSpeech();
   }});
   const scopeOf=()=>doc.querySelector('#assistant,[data-assistant]')||root;
+  const nodesOf=(scope)=>[...scope.querySelectorAll(replySelector)].filter(n=>!blocked(n));
   function doSend(text, gen){
     const c=findChatControls(doc, scopeOf(), opts);
     if (!c){ status.textContent='Could not identify the chat box safely — conversation off. Typing still works. Set data-chat-input and data-send on the convo marker.'; proto.disable(); cleanup(); return; }
     currentGen=gen; replyBuf.set(gen,'');
-    c.input.value=text; c.input.dispatchEvent(new Event('input',{bubbles:true}));
-    c.send.click();
-    watchReply(gen);
+    const baseline=new Set(nodesOf(scopeOf()));
+    const fire=()=>{
+      if (!enabled || currentGen!==gen) return;
+      c.input.value=text; c.input.dispatchEvent(new Event('input',{bubbles:true}));
+      c.send.click();
+      watchReply(gen, baseline, c.input);
+    };
+    if (isTurnActive(c.input)){
+      status.textContent='Finishing the current turn, then sending your new request…';
+      if (idleTimer) win.clearInterval(idleTimer);
+      let waited=0;
+      idleTimer=win.setInterval(()=>{
+        waited+=250;
+        if (!enabled || currentGen!==gen){ win.clearInterval(idleTimer); idleTimer=0; return; }
+        if (!isTurnActive(c.input)){ win.clearInterval(idleTimer); idleTimer=0; fire(); }
+        else if (waited>replyTimeoutMs){ win.clearInterval(idleTimer); idleTimer=0; status.textContent='The previous turn is still running — try again in a moment.'; }
+      }, 250);
+    } else fire();
   }
-  function watchReply(gen){
-    replyWatch?.disconnect();
+  function watchReply(gen, baseline, input){
+    replyWatch?.disconnect(); turnWatch?.disconnect();
     if (settleTimer){ win.clearInterval(settleTimer); settleTimer=0; }
     const scope=scopeOf();
-    const sel=opts.replySelector || '[data-role="assistant"],[data-author="assistant"],.msg-assistant,.assistant-message,[data-message="assistant"]';
+    let sawActive=isTurnActive(input);
     const grab=()=>{
-      const nodes=[...scope.querySelectorAll(sel)].filter(n=>!n.closest(PANEL));
-      const last=nodes[nodes.length-1];
+      const fresh=pickReplyNodes(nodesOf(scope), baseline);
+      const last=fresh[fresh.length-1];
       if (last){ const txt=last.textContent||''; if (txt && txt!==replyBuf.get(gen)){ replyBuf.set(gen,txt); proto.replyText(gen,txt); } return true; }
       return false;
     };
+    const finish=()=>{
+      if (currentGen!==gen) return;
+      grab();
+      proto.replyEnd(gen, replyBuf.get(gen)||'');
+      if (!replyBuf.get(gen)) status.textContent='No reply text detected — set data-reply-selector on the convo marker.';
+      if (settleTimer){ win.clearInterval(settleTimer); settleTimer=0; }
+      turnWatch?.disconnect(); turnWatch=null;
+    };
     replyWatch=new win.MutationObserver(()=>grab());
     replyWatch.observe(scope,{ childList:true, subtree:true, characterData:true });
+    const bar=input&&input.closest&&input.closest('[data-turn-active]');
+    if (bar){
+      turnWatch=new win.MutationObserver(()=>{
+        const active=attrOf(bar,'data-turn-active')==='true';
+        if (active){ sawActive=true; return; }
+        if (sawActive && currentGen===gen) finish();
+      });
+      turnWatch.observe(bar,{ attributes:true, attributeFilter:['data-turn-active'] });
+    }
     const maxTicks=Math.ceil(replyTimeoutMs/500);
     let ticks=0;
     settleTimer=win.setInterval(()=>{
       ticks++;
       if (proto.state!=='thinking' && proto.state!=='speaking'){ win.clearInterval(settleTimer); settleTimer=0; return; }
-      if (grab() && ticks>=3 && proto.state==='speaking' && !speaking && queue.length===0){
-        proto.replyEnd(gen, replyBuf.get(gen)||''); win.clearInterval(settleTimer); settleTimer=0; return;
-      }
-      if (ticks>maxTicks){
-        win.clearInterval(settleTimer); settleTimer=0;
-        if (currentGen===gen){ proto.replyEnd(gen, replyBuf.get(gen)||'');
-          if (!replyBuf.get(gen)) status.textContent='No reply text detected — set data-reply-selector on the convo marker for this chat markup.'; }
-      }
+      if (grab() && ticks>=3 && proto.state==='speaking' && !speaking && queue.length===0 && !isTurnActive(input)){ finish(); return; }
+      if (ticks>maxTicks) finish();
     }, 500);
   }
   function speak(text, gen){ if (!win.speechSynthesis) return; queue.push({ text, gen }); pump(); }
@@ -171,8 +218,7 @@ export function mountConvo(root, { doc=globalThis.document, win=globalThis.windo
     rec.onresult=(ev)=>{
       for (let i=ev.resultIndex;i<ev.results.length;i++){
         const r=ev.results[i]; if (!r.isFinal) continue;
-        const ok=shouldAcceptTranscript({ ttsActive, now:performance.now(), lastBargeAt, vadSpeech:vad.speech });
-        if (!ok) continue;
+        if (!shouldAcceptTranscript({ ttsActive, now:performance.now(), lastBargeAt, vadSpeech:vad.speech })) continue;
         recBackoff=0; proto.userFinal(r[0].transcript);
       }
     };
@@ -195,9 +241,8 @@ export function mountConvo(root, { doc=globalThis.document, win=globalThis.windo
     raf=win.requestAnimationFrame(loop);
   }
   function watchDialogs(){
-    const sel=opts.confirmSelector || 'dialog[open],[role="dialog"],[data-confirm],[data-consent]';
     const check=()=>{
-      const open=[...doc.querySelectorAll(sel)].some(n=>!n.closest(PANEL)&&isVisible(n));
+      const open=[...doc.querySelectorAll(confirmSelector)].some(n=>!blocked(n)&&isVisible(n));
       if (open && proto.state!=='paused' && proto.state!=='off') proto.dialogOpen();
       else if (!open && proto.state==='paused') proto.dialogClose();
     };
@@ -209,11 +254,13 @@ export function mountConvo(root, { doc=globalThis.document, win=globalThis.windo
     enabled=false; toggle.textContent='🎙 Start conversation';
     win.cancelAnimationFrame(raf); raf=0;
     if (settleTimer){ win.clearInterval(settleTimer); settleTimer=0; }
+    if (idleTimer){ win.clearInterval(idleTimer); idleTimer=0; }
     try{ rec?.stop(); }catch{} rec=null;
     stopSpeech();
     mic?.getTracks().forEach(t=>t.stop()); mic=null;
     try{ ctx?.close(); }catch{} ctx=null; analyser=null;
     replyWatch?.disconnect(); replyWatch=null;
+    turnWatch?.disconnect(); turnWatch=null;
     dialogWatch?.disconnect(); dialogWatch=null;
     vad.reset();
   }
@@ -231,11 +278,12 @@ export function mountConvo(root, { doc=globalThis.document, win=globalThis.windo
 function autoMount(){
   if (typeof document==='undefined') return;
   const marker=document.querySelector('[data-voxvow-convo]');
-  const host=document.querySelector('#assistant,[data-assistant]')||marker;
-  if (host && !host.dataset.vvConvoMounted){
-    const opts={ ...readOptsFromHost(host), ...readOptsFromHost(marker) };
-    try{ mountConvo(host, { opts }); }catch{}
-  }
+  const assistant=document.querySelector('#assistant,[data-assistant]');
+  const host=assistant||marker;
+  if (!host || host.dataset.vvConvoMounted) return;
+  if (!assistant && !(marker && marker.getAttribute('data-chat-input'))) return;
+  const opts={ ...readOptsFromHost(host), ...readOptsFromHost(marker) };
+  try{ mountConvo(host, { opts }); }catch{}
 }
 if (typeof document!=='undefined'){
   if (document.readyState==='loading') document.addEventListener('DOMContentLoaded', autoMount);
