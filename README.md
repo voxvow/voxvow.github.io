@@ -37,7 +37,7 @@ conforming to the [Worldwide Agentic Web MVP specification](https://github.com/c
 
 - Agent networks are **public data** (resolved JSON), not server code.
 - Execution happens **in the visitor's browser**; the site pays nothing for LLM calls.
-- **BYOK**: the visitor picks router/model/key. Hosted Otari stays the published default router; NVIDIA (via your relay), OpenRouter free models, and free local engines (Ollama, LM Studio, llama.cpp) are first-class alternatives. The key never leaves the browser and is never sent to peer sites.
+- **BYOK**: the visitor picks router/model/key — cloud APIs only, nothing to download. Hosted Otari stays the published default router; NVIDIA (free tier, via your relay), Groq, Google AI Studio and OpenRouter `:free` models are the measured free alternatives. The key never leaves the browser and is never sent to peer sites.
 - **Consent before contact**: every third-party origin is approved on a card before any request.
 - Writes are schema-validated; irreversible actions require a confirmation the runtime owns.
 

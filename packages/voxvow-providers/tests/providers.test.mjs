@@ -10,14 +10,12 @@ const now = () => NOW;
 const okRes = (json) => ({ ok:true, status:200, json:async()=>json });
 const errRes = (status) => ({ ok:false, status, json:async()=>({}) });
 const chatJson = { choices:[{ message:{ content:'OK' } }] };
-test('NVIDIA first; unique ids; https base URLs except local engines and custom', () => {
+test('NVIDIA first; unique ids; https base URLs (custom empty)', () => {
   assert.equal(PROVIDER_ORDER[0], 'nvidia');
   assert.equal(new Set(PROVIDER_ORDER).size, PROVIDER_ORDER.length);
   for (const id of PROVIDER_ORDER){
     const p=PROVIDERS[id]; assert.equal(p.id,id);
-    if (p.needsBase) assert.equal(p.baseUrl,'');
-    else if (p.local) assert.match(p.baseUrl,/^http:\/\/127\.0\.0\.1:\d+\/v1$/);
-    else assert.match(p.baseUrl,/^https:\/\//);
+    if (p.needsBase) assert.equal(p.baseUrl,''); else assert.match(p.baseUrl,/^https:\/\//);
   }
 });
 test('bridge input filter excludes panel inputs (prevents self-fill)', () => {
@@ -46,10 +44,10 @@ test('resolveBase: relay overrides nvidia; trailing slashes stripped; hosted ign
 });
 test('custom provider: requires base URL; key optional', () => {
   assert.throws(()=>resolveBase(PROVIDERS.custom, ''), /base URL/);
-  assert.equal(resolveBase(PROVIDERS.custom,'http://127.0.0.1:11434/v1/'), 'http://127.0.0.1:11434/v1');
+  assert.equal(resolveBase(PROVIDERS.custom,'https://litellm.example/v1/'), 'https://litellm.example/v1');
   assert.deepEqual(authHeaders(PROVIDERS.custom, ''), {});
-  const { url, init } = modelsRequest(PROVIDERS.custom, { relayUrl:'http://127.0.0.1:11434/v1' });
-  assert.equal(url, 'http://127.0.0.1:11434/v1/models');
+  const { url, init } = modelsRequest(PROVIDERS.custom, { relayUrl:'https://litellm.example/v1' });
+  assert.equal(url, 'https://litellm.example/v1/models');
   assert.equal(init.headers.Authorization, undefined);
 });
 test('fingerprint stable 64-hex; redact removes key', async () => {
@@ -124,44 +122,38 @@ test('chatOk accepts each provider response shape', () => {
   assert.equal(chatOk(PROVIDERS.anthropic,200,{ type:'message', content:[] }), true);
   assert.equal(chatOk(PROVIDERS.nvidia,500,chatJson), false);
 });
-test('custom self-hosted: listModels works with no key against local base', async () => {
-  const fetchImpl = async (url) => { assert.equal(url,'http://127.0.0.1:11434/v1/models'); return okRes({ data:[{ id:'qwen2.5:3b' }] }); };
-  const out = await listModels(PROVIDERS.custom, { relayUrl:'http://127.0.0.1:11434/v1', fetchImpl });
-  assert.deepEqual(out.map(m=>m.id), ['qwen2.5:3b']);
+test('custom API relay: listModels works with no key against an HTTPS base', async () => {
+  const fetchImpl = async (url) => { assert.equal(url,'https://litellm.example/v1/models'); return okRes({ data:[{ id:'claude-sonnet' }] }); };
+  const out = await listModels(PROVIDERS.custom, { relayUrl:'https://litellm.example/v1', fetchImpl });
+  assert.deepEqual(out.map(m=>m.id), ['claude-sonnet']);
 });
 test('nvidia request targets relay with Bearer key, never direct NVIDIA when relay set', () => {
   const { url, init } = modelsRequest(PROVIDERS.nvidia, { key:'nvapi-TEST', relayUrl:'http://127.0.0.1:45507/v1' });
   assert.equal(url, 'http://127.0.0.1:45507/v1/models');
   assert.equal(init.headers.Authorization, 'Bearer nvapi-TEST');
 });
-test('local engines are loopback, key-optional and free', () => {
-  for (const id of ['ollama','lmstudio','llamacpp']){
-    const p=PROVIDERS[id];
-    assert.equal(p.local, true); assert.equal(p.tier,'local-free'); assert.equal(p.browser,'local');
-    assert.equal(p.auth,'bearer-optional'); assert.equal(isFree(p), true);
-    const { init } = modelsRequest(p, {});
-    assert.equal(init.headers.Authorization, undefined);
-  }
-  assert.equal(PROVIDERS.ollama.openSource, true);
-  assert.equal(PROVIDERS.llamacpp.openSource, true);
-});
-test('local engine base URL can be overridden for a non-default port', () => {
-  assert.equal(resolveBase(PROVIDERS.ollama,'http://127.0.0.1:9999/v1/'), 'http://127.0.0.1:9999/v1');
-  const { url } = modelsRequest(PROVIDERS.lmstudio, { relayUrl:'http://127.0.0.1:4321/v1' });
-  assert.equal(url, 'http://127.0.0.1:4321/v1/models');
-});
 test('every provider declares a valid cost tier and browser-call status', () => {
   for (const id of PROVIDER_ORDER) assert.equal(isValidDescriptor(PROVIDERS[id]), true, id);
-  assert.equal(PROVIDERS.nvidia.browser,'relay');
-  assert.equal(PROVIDERS.openrouter.browser,'ok');
-  assert.equal(PROVIDERS.otari.browser,'ok');
-  assert.equal(PROVIDERS.groq.browser,'unverified');
 });
-test('free options exist without any paid account', () => {
+test('measured browser flags match the 2027-01-02 probe', () => {
+  assert.equal(PROVIDERS.nvidia.browser,'relay');       // measured: no CORS
+  assert.equal(PROVIDERS.groq.browser,'ok');            // measured: 204 + ACAO *
+  assert.equal(PROVIDERS.google.browser,'ok');          // measured: 200 + ACAO origin
+  assert.equal(PROVIDERS.openai.browser,'ok');          // measured: ACAO echoes origin
+  assert.equal(PROVIDERS.otari.browser,'ok');
+  assert.equal(PROVIDERS.openrouter.browser,'ok');
+  assert.equal(PROVIDERS.anthropic.browser,'unverified'); // first probe inconclusive
+});
+test('free cloud tiers exist without any download; paid excluded', () => {
   const free=PROVIDER_ORDER.map(id=>PROVIDERS[id]).filter(isFree).map(p=>p.id);
-  for (const id of ['nvidia','ollama','lmstudio','llamacpp','openrouter','groq','google']) assert.ok(free.includes(id), id);
+  for (const id of ['nvidia','groq','google','openrouter']) assert.ok(free.includes(id), id);
+  assert.equal(isFree(PROVIDERS.otari), false);
   assert.equal(isFree(PROVIDERS.openai), false);
   assert.equal(isFree(PROVIDERS.anthropic), false);
+});
+test('registry contains no local-download engines (product decision)', () => {
+  for (const id of ['ollama','lmstudio','llamacpp']) assert.equal(id in PROVIDERS, false, id);
+  for (const id of PROVIDER_ORDER) assert.ok(!PROVIDERS[id].local, id);
 });
 test('silent model tests are opt-in so visitor credits are never spent implicitly', () => {
   assert.equal(DEFAULT_SILENT_TESTS, false);
