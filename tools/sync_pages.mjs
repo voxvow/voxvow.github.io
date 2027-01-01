@@ -90,6 +90,7 @@ function fmtDate(d){
   return t.toLocaleDateString(undefined,{ weekday:'short', month:'short', day:'numeric' });
 }
 function render(){
+  App.page.refresh();
   const res=App.page.listBookings();
   list.textContent='';
   if (!res.bookings.length){
@@ -130,6 +131,8 @@ function render(){
     : 'This browser is not allowing local storage, so bookings will not survive a refresh. Nothing was sent to a server.';
 }
 render();
+window.addEventListener('focus',render);
+window.addEventListener('storage',render);
 document.getElementById('forget').addEventListener('click',()=>{
   if (!confirm('Delete every booking record stored in this browser? This cannot be undone.')) return;
   App.page.clearLocalData();

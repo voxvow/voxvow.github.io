@@ -69,7 +69,7 @@ function init() {
   const testToday = globalThis.__VOXVOW_TEST_TODAY__;
   const today = testToday ? new Date(testToday + "T00:00:00") : new Date();
   today.setHours(0, 0, 0, 0);
-  const todayStr = today.toISOString().split("T")[0];
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   els.availDate.min = todayStr;
   els.availDate.value = todayStr;
 

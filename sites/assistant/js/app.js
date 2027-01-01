@@ -5,6 +5,9 @@
 // State persists in the visitor's own browser (localStorage). Node has no localStorage,
 // so tests run against in-memory state and behave exactly as before. No API keys,
 // tokens or provider data are ever written here — only the visitor's own booking data.
+//
+// Calendar dates are formatted from LOCAL components. toISOString() would shift the
+// day backwards for visitors ahead of UTC (e.g. IST), which is this site's audience.
 
 import { CreatorData } from "./creator-data.js";
 import { BookingRules } from "./booking-rules.js";
@@ -12,6 +15,14 @@ import { BookingRules } from "./booking-rules.js";
 const STORAGE_KEY = "voxvow.creator.state.v1";
 const SCHEMA = 1;
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no I, O, 0, 1
+
+function isoLocal(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function emptyState() {
+  return { version: 0, heldSlot: null, bookingForm: null, bookings: [], lastSearch: null };
+}
 
 function memoryStorage() {
   const m = new Map();
@@ -70,13 +81,7 @@ export function createPage(opts = {}) {
   today.setHours(0, 0, 0, 0);
 
   let storageOk = true;
-  let state = readPersisted(store) || {
-    version: 0,
-    heldSlot: null,      // { serviceId, date, startTime, expiresAt }
-    bookingForm: null,   // { serviceId, date, startTime, name, email, phone, notes }
-    bookings: [],        // full history; latestBooking is derived from this
-    lastSearch: null,
-  };
+  let state = readPersisted(store) || emptyState();
 
   // A hold from a previous visit may have expired while the tab was closed.
   if (state.heldSlot && state.heldSlot.expiresAt <= now()) state.heldSlot = null;
@@ -98,15 +103,25 @@ export function createPage(opts = {}) {
   }
   save();
 
-  function todayISO() { return today.toISOString().split("T")[0]; }
+  // Adopt changes made by another tab, including a deletion. Without this, a stale tab
+  // would re-persist bookings the visitor deleted elsewhere.
+  function reloadFromStore() {
+    state = readPersisted(store) || emptyState();
+    if (state.heldSlot && state.heldSlot.expiresAt <= now()) state.heldSlot = null;
+  }
+  if (mode === "browser" && typeof globalThis.addEventListener === "function") {
+    globalThis.addEventListener("storage", (e) => {
+      if (!e || e.key === STORAGE_KEY || e.key === null) reloadFromStore();
+    });
+  }
+
+  function todayISO() { return isoLocal(today); }
 
   function tomorrowISO() {
     const t = new Date(today);
     t.setDate(t.getDate() + 1);
-    return t.toISOString().split("T")[0];
+    return isoLocal(t);
   }
-
-  function nowTimestamp() { return now(); }
 
   function holdDurationMs() {
     const minutes = BookingRules.getRules().holdDurationMinutes;
@@ -204,6 +219,12 @@ export function createPage(opts = {}) {
   // ---- Public API ----
 
   return {
+    /** Re-read state written by another tab before rendering or writing. */
+    refresh() {
+      reloadFromStore();
+      return { ok: true, version: state.version };
+    },
+
     /** Read current page state (called by get_creator_state action). */
     readState() {
       const held = state.heldSlot ? {
@@ -493,7 +514,7 @@ export function createPage(opts = {}) {
 
     /** Delete every booking record held in this browser (visitor-initiated). */
     clearLocalData() {
-      state = { version: 0, heldSlot: null, bookingForm: null, bookings: [], lastSearch: null };
+      state = emptyState();
       try { store.removeItem(STORAGE_KEY); } catch { /* ignore */ }
       save();
       return { ok: true, version: state.version };
