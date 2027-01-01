@@ -403,9 +403,15 @@ async function handleCancelBooking() {
 
     if (!confirm(`Confirm cancellation?${feeMsg}`)) return;
 
-    // Note: The demo doesn't have a cancel action exposed to the page UI
-    // In a real app, you'd call a cancel action here
-    alert("Cancellation would be processed here. (Demo only)");
+    const cancelled = await App.page.cancelBooking({
+      code: state.latestBooking.code,
+      email: state.latestBooking.email,
+      expectedVersion: state.version,
+    });
+    if (!cancelled.ok) { alert(cancelled.reason); return; }
+    renderAll();
+    alert("Booking " + cancelled.booking.code + " cancelled." +
+      (cancelled.fee > 0 ? " Fee " + cancelled.feeDisplay + " (" + cancelled.policy + ")." : " No fee."));
   } catch (err) {
     console.error("Cancel failed:", err);
   }

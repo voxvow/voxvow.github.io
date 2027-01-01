@@ -16,14 +16,28 @@
   <p id="who" style="color:#475569">Checking sign-in…</p>
   <section style="margin-top:1.5rem">
     <h2 class="section-title">Your bookings</h2>
-    <p id="bookings" style="color:#475569">Bookings made in this browser will appear here.</p>
+    <div id="bookings"></div>
+    <p id="storage-note" style="color:#475569;font-size:.9rem;margin-top:.75rem"></p>
+    <p style="margin-top:1rem">
+      <button id="forget" type="button" class="btn btn-secondary">Delete all booking data</button>
+    </p>
   </section>
   <p style="margin-top:2rem"><a class="btn btn-primary" href="/assistant/">Book a session</a></p>
 </main>
+<style>
+.booking-history{list-style:none;padding:0;margin:0}
+.booking-history li{border:1px solid rgba(148,163,184,.3);border-radius:12px;padding:.75rem .9rem;margin-bottom:.6rem;line-height:1.6}
+.booking-history .status-confirmed{color:#15803d;font-weight:600}
+.booking-history .status-cancelled{color:#b91c1c;font-weight:600}
+.booking-history button{margin-top:.5rem;min-height:44px}
+</style>
 <script type="module">
 import authConfig from '/shell/auth-config.mjs';
 import { createOidc } from '/shell/oidc.mjs';
+import { App } from '/js/app.js';
 const who=document.getElementById('who');
+const list=document.getElementById('bookings');
+const note=document.getElementById('storage-note');
 const oidc=createOidc({ config: authConfig });
 try{ await oidc.complete(); }catch(e){ who.textContent=e.message; }
 if (!oidc.enabled){
@@ -32,6 +46,56 @@ if (!oidc.enabled){
   const u=oidc.currentUser();
   who.textContent = u ? ('Signed in as '+u.name+(u.email?(' ('+u.email+')'):'')) : 'You are not signed in. Use Register or Sign in at the top right.';
 }
+function fmtDate(d){
+  const t=new Date(d+'T00:00:00');
+  return t.toLocaleDateString(undefined,{ weekday:'short', month:'short', day:'numeric' });
+}
+function render(){
+  const res=App.page.listBookings();
+  list.textContent='';
+  if (!res.bookings.length){
+    const p=document.createElement('p');
+    p.style.color='#475569';
+    p.textContent='No bookings yet. Book a session and it will appear here — even after you refresh.';
+    list.append(p);
+  } else {
+    const ul=document.createElement('ul'); ul.className='booking-history';
+    for (const b of res.bookings.slice().reverse()){
+      const li=document.createElement('li');
+      const head=document.createElement('strong'); head.textContent=b.code+' · '+b.serviceName;
+      const when=document.createElement('span'); when.textContent=' — '+fmtDate(b.date)+', '+b.startTime+'–'+b.endTime;
+      const st=document.createElement('span'); st.className='status-'+b.status; st.textContent=' · '+b.status;
+      li.append(head,when,st);
+      if (b.status==='confirmed'){
+        const btn=document.createElement('button');
+        btn.type='button'; btn.className='btn btn-secondary'; btn.textContent='Cancel booking';
+        btn.addEventListener('click',()=>{
+          const fee=App.page.getCancellationFee({ code:b.code, email:b.email });
+          const msg=(fee.ok && fee.fee>0)
+            ? ('Cancel '+b.code+'? A fee of '+fee.feeDisplay+' applies ('+fee.policy+').')
+            : ('Cancel '+b.code+'?');
+          if (!confirm(msg)) return;
+          const out=App.page.cancelBooking({ code:b.code, email:b.email, expectedVersion:App.page.readState().version });
+          if (!out.ok){ alert(out.reason); return; }
+          render();
+        });
+        li.append(document.createElement('br'),btn);
+      }
+      ul.append(li);
+    }
+    list.append(ul);
+  }
+  const info=App.page.storageInfo();
+  note.textContent = (info.mode==='browser' && info.persisted)
+    ? 'Stored in this browser only. No server database yet — clearing site data removes these records.'
+    : 'This browser is not allowing local storage, so bookings will not survive a refresh. Nothing was sent to a server.';
+}
+render();
+document.getElementById('forget').addEventListener('click',()=>{
+  if (!confirm('Delete every booking record stored in this browser? This cannot be undone.')) return;
+  App.page.clearLocalData();
+  render();
+});
 </script>
 </body>
 </html>
