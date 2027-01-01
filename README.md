@@ -13,9 +13,11 @@ conforming to the [Worldwide Agentic Web MVP specification](https://github.com/c
 
 - Creator: `https://voxvow.github.io/`
 - Assistant workspace: `https://voxvow.github.io/assistant/`
+- Services: `https://voxvow.github.io/services/`
+- Account: `https://voxvow.github.io/account/`
 - Brand campaign desk: `https://voxvow.github.io/brand/`
 - Developer console (demo-only gate): `https://voxvow.github.io/dev/`
-- Tests: 27 creator + 11 brand + 5 dev + 5 voice kit + 19 providers kit + 19 shell kit + 36 convo kit + 12 auth kit = 136 green.
+- Tests: 27 creator + 11 brand + 5 dev + 5 voice kit + 24 providers kit + 21 shell kit + 12 auth kit + 36 convo kit = 141 green.
 
 ## What is here
 
@@ -26,7 +28,7 @@ conforming to the [Worldwide Agentic Web MVP specification](https://github.com/c
 | `sites/dev/` | Developer console: Agent Network, Actions, Logs, Settings. Client-side, demo-only auth gate (clearly labeled, not real security). |
 | `packages/voxvow-voice/` | Reusable, dependency-free Web Speech kit (hi-IN / en-IN): STT, TTS, ARIA live regions, typing fallback. Voice proposes; the human confirms irreversible actions. |
 | `packages/voxvow-providers/` | BYOK provider panel: NVIDIA-first model catalog + silent tester; the key stays in the browser. |
-| `packages/voxvow-shell/` | Production navbar and hero with a responsive mobile drawer; optional local-only account module for prototyping, disabled on public sites. |
+| `packages/voxvow-shell/` | Production navbar with active-page state, hero/workspace headers, theme, mobile drawer, and real OIDC PKCE sign-in (off until an identity provider is configured). |
 | `packages/voxvow-convo/` | Full-duplex conversation: talk and interrupt (barge-in), echo-guarded VAD, sentence-chunked speech; confirmations stay physical. |
 | `tools/voxvow` | Local process manager: dynamic free ports, linked sites, logs, autostart. |
 | `requirements.txt` | Optional dev-only tooling note (the app has no Python runtime dependency). |
@@ -35,7 +37,7 @@ conforming to the [Worldwide Agentic Web MVP specification](https://github.com/c
 
 - Agent networks are **public data** (resolved JSON), not server code.
 - Execution happens **in the visitor's browser**; the site pays nothing for LLM calls.
-- **BYOK**: the visitor picks router/model/key (hosted Otari default, OpenRouter one-click). The key never leaves the browser and is never sent to peer sites.
+- **BYOK**: the visitor picks router/model/key. Hosted Otari stays the published default router; NVIDIA (via your relay), OpenRouter free models, and free local engines (Ollama, LM Studio, llama.cpp) are first-class alternatives. The key never leaves the browser and is never sent to peer sites.
 - **Consent before contact**: every third-party origin is approved on a card before any request.
 - Writes are schema-validated; irreversible actions require a confirmation the runtime owns.
 
@@ -88,7 +90,7 @@ Use an API key with a low spending limit for local demos.
 ## Hosting
 
 One repo, one public origin: `voxvow/voxvow.github.io` → `https://voxvow.github.io/`
-(creator `/`, brand `/brand/`, dev `/dev/`). GitHub Pages serves all public content with
+(creator `/`, assistant `/assistant/`, services `/services/`, account `/account/`, brand `/brand/`, dev `/dev/`). GitHub Pages serves all public content with
 `Access-Control-Allow-Origin: *`, which the spec's public artifacts need. Per spec §3.4,
 conformance does not require cross-origin deployment, so co-bundled same-origin networks are
 valid; the §6 second-origin check is demonstrated locally via the dev CLI (127.0.0.1 vs
@@ -102,7 +104,7 @@ where feasible.
 - Speech recognition uses the browser's speech service (Chrome: Google servers).
 - Conversation mode uses your microphone only after you press Start; the site stores no audio. Interrupting the assistant is safe: bookings still need your physical Confirm.
 - Your API key stays in origin-scoped browser storage, attached only to requests to your router.
-- Public pages have no accounts yet; real accounts (Microsoft Entra External ID) arrive with the cloud phase. The optional local account module is disabled on public sites.
+- Accounts are off until an identity provider is configured. Real sign-up/sign-in works on this static host via OIDC Authorization Code + PKCE (e.g. Microsoft Entra External ID); no fake accounts are ever shown.
 - NVIDIA NIM keys are used only via a relay you choose (NVIDIA blocks direct browser calls); background model tests send a tiny probe to that relay and store results without the key.
 
 ## Roadmap
