@@ -5,6 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p .dev/logs
+rm -f .dev/logs/gate-*-test.log
 SKILL=vendor/agentic-web/skills/agentify-website
 STAMP=$(date -u +%F)
 fail(){ echo "GATE FAILED: $1 (see .dev/logs)" | tee -a .dev/logs/gate-failure.log; exit 1; }
@@ -14,6 +15,7 @@ if [[ "${1:-}" == "--fix" ]]; then node tools/fix_hocon_tools.mjs; fi
 node tools/sync_providers_kit.mjs
 node tools/sync_convo_kit.mjs
 node tools/sync_assistant_page.mjs
+node tools/sync_pages.mjs
 for site in creator brand; do
   hocon="sites/$site/voxvow_$site.hocon"; man="sites/$site/agent-manifest.json"
   node "$SKILL/scripts/build_network.mjs" "$hocon" --manifest "$man" 2>&1 | tee ".dev/logs/gate-$site-regen.log"
@@ -30,6 +32,7 @@ node --test "packages/voxvow-convo/tests/*.test.mjs" 2>&1 | tee .dev/logs/gate-c
 node tools/sync_providers_kit.mjs --check
 node tools/sync_convo_kit.mjs --check
 node tools/sync_assistant_page.mjs --check
+node tools/sync_pages.mjs --check
 PASS=$(grep -h '^ℹ pass' .dev/logs/gate-*-test.log | awk '{s+=$3} END{print s+0}')
 FAIL=$(grep -h '^ℹ fail' .dev/logs/gate-*-test.log | awk '{s+=$3} END{print s+0}')
 [[ "$FAIL" == "0" ]] || fail "tests fail=$FAIL"

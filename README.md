@@ -15,7 +15,7 @@ conforming to the [Worldwide Agentic Web MVP specification](https://github.com/c
 - Assistant workspace: `https://voxvow.github.io/assistant/`
 - Brand campaign desk: `https://voxvow.github.io/brand/`
 - Developer console (demo-only gate): `https://voxvow.github.io/dev/`
-- Tests: 27 creator + 11 brand + 5 dev + 5 voice kit + 19 providers kit + 19 shell kit + 36 convo kit = 122 green.
+- Tests: 27 creator + 11 brand + 5 dev + 5 voice kit + 19 providers kit + 19 shell kit + 36 convo kit + 12 auth kit = 136 green.
 
 ## What is here
 

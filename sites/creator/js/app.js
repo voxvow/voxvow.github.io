@@ -147,7 +147,7 @@ function createPage() {
           paymentNote: "Payment collected at the session (cash, UPI, card). No online payment.",
           cancellationPolicy: "Free cancellation up to 2 hours before. Within 2 hours: 50% fee.",
           modificationPolicy: "Changes allowed up to 1 hour before (subject to availability).",
-          demoNote: "This is a demo. No real bookings or payments are processed.",
+          paymentNote2: "No online payment is taken. Pay at the session by cash, UPI or card.",
         },
         heldSlot: held,
         bookingForm: state.bookingForm ? {

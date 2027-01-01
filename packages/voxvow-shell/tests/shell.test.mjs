@@ -66,13 +66,15 @@ test('forget removes user and session', async () => {
   assert.equal(a.currentUser(),null);
   await assert.rejects(a.login('demo_user','voxvow12345'), e=>e.code==='bad-credentials');
 });
-test('navModel logged-out shows Login/Register, no Sign out', () => {
+test('signed-out nav offers Sign in and Register, never Sign out', () => {
   const m=navModel(false);
-  assert.deepEqual(m.actions.map(a=>a.label), ['Login','Register']);
+  assert.deepEqual(m.actions.map(a=>a.label), ['Sign in','Register']);
+  assert.equal(m.actions.find(a=>a.action==='signup').primary, true);
 });
-test('navModel logged-in shows inline tabs + Sign out', () => {
+test('signed-in nav offers Account link and Sign out', () => {
   const m=navModel(true);
-  assert.deepEqual(m.actions.map(a=>a.label), ['Sign out']);
+  assert.deepEqual(m.actions.map(a=>a.label), ['Account','Sign out']);
+  assert.equal(m.actions[0].href, '/account/');
   assert.ok(m.links.length>=4);
 });
 test('nav links are root-absolute so subpages do not 404', () => {
@@ -84,6 +86,9 @@ test('Assistant is a separate page by default, not an in-page anchor', () => {
   const hrefs=navModel(false).links.map(l=>l.href);
   assert.ok(hrefs.includes('/assistant/'));
   assert.ok(!hrefs.includes('#assistant'));
+});
+test('Services is its own page in the nav', () => {
+  assert.ok(navModel(false).links.some(l=>l.label==='Services' && l.href==='/services/'));
 });
 test('assistantHref can be overridden or removed', () => {
   assert.ok(navModel(true,{ assistantHref:'/#assistant' }).links.some(l=>l.href==='/#assistant'));
@@ -97,7 +102,11 @@ test('activePath marks exactly one current link, ignoring trailing slash and has
   assert.equal(navModel(false,{ activePath:'/brand/#x' }).links.filter(l=>l.current)[0].label,'Brand desk');
   assert.equal(navModel(false).links.filter(l=>l.current).length,0);
 });
-test('authOff hides auth actions on both states', () => {
+test('no auth UI when the provider is not configured (never fake auth)', () => {
+  assert.equal(navModel(false,{ authEnabled:false }).actions.length, 0);
+  assert.equal(navModel(true,{ authEnabled:false }).actions.length, 0);
+});
+test('explicit hideAuth suppresses auth actions on both states', () => {
   assert.equal(navModel(false,{ authOff:true }).actions.length, 0);
   assert.equal(navModel(true,{ authOff:true }).actions.length, 0);
 });

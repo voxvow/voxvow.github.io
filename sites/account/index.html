@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoxVow — Account</title>
+<meta name="description" content="Your VoxVow account and bookings.">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<script type="module" src="/shell/index.mjs"></script>
+<div data-voxvow-shell data-shell-hero="off" data-shell-auth="off"></div>
+
+<main class="container" style="max-width:900px;margin:0 auto;padding:1.5rem 1rem">
+  <h1 class="section-title">Your account</h1>
+  <p id="who" style="color:#475569">Checking sign-in…</p>
+  <section style="margin-top:1.5rem">
+    <h2 class="section-title">Your bookings</h2>
+    <p id="bookings" style="color:#475569">Bookings made in this browser will appear here.</p>
+  </section>
+  <p style="margin-top:2rem"><a class="btn btn-primary" href="/assistant/">Book a session</a></p>
+</main>
+<script type="module">
+import authConfig from '/shell/auth-config.mjs';
+import { createOidc } from '/shell/oidc.mjs';
+const who=document.getElementById('who');
+const oidc=createOidc({ config: authConfig });
+try{ await oidc.complete(); }catch(e){ who.textContent=e.message; }
+if (!oidc.enabled){
+  who.textContent='Accounts are not enabled on this deployment yet. You can still book by voice — no account is required.';
+} else {
+  const u=oidc.currentUser();
+  who.textContent = u ? ('Signed in as '+u.name+(u.email?(' ('+u.email+')'):'')) : 'You are not signed in. Use Register or Sign in at the top right.';
+}
+</script>
+</body>
+</html>

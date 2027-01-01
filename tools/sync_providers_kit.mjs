@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
 const KITS = [
   { src:'packages/voxvow-providers', dest:'providers', files:['providers.mjs','vault.mjs','engine.mjs','ui.mjs','index.mjs'], where:'end' },
-  { src:'packages/voxvow-shell', dest:'shell', files:['auth.mjs','shell.mjs','index.mjs','theme.css'], where:'start' },
+  { src:'packages/voxvow-shell', dest:'shell', files:['auth.mjs','shell.mjs','index.mjs','oidc.mjs','auth-config.mjs','theme.css'], where:'start' },
 ];
 const SITES = [
   { dir:'sites/creator', shellAttrs:'data-shell-hero="on" data-shell-auth="off"' },

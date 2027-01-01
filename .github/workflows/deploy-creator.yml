@@ -26,6 +26,14 @@ jobs:
         run: |
           mkdir -p dist
           cp -R sites/creator/. dist/
+          if [ -f sites/account/index.html ]; then
+            mkdir -p dist/account
+            cp -R sites/account/. dist/account/
+          fi
+          if [ -f sites/services/index.html ]; then
+            mkdir -p dist/services
+            cp -R sites/services/. dist/services/
+          fi
           if [ -f sites/assistant/index.html ]; then
             mkdir -p dist/assistant
             cp -R sites/assistant/. dist/assistant/
