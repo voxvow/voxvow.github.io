@@ -1,18 +1,20 @@
 {
   "name": "voxvow-shell",
   "version": "0.1.0",
-  "description": "Dependency-free production app shell for static agentic websites: sticky navbar with active-page state, landing hero or compact workspace header, theme stylesheet, mobile drawer with 44px touch targets. Optional local-only account module for prototyping, disabled on public sites.",
+  "description": "Dependency-free production app shell for static agentic websites: sticky navbar with active-page state, landing hero or compact workspace header, theme stylesheet, mobile drawer with 44px touch targets, and real OIDC PKCE sign-in that stays hidden until an identity provider is configured.",
   "type": "module",
   "main": "index.mjs",
   "exports": {
     ".": "./index.mjs",
     "./auth": "./auth.mjs",
     "./shell": "./shell.mjs",
+    "./oidc": "./oidc.mjs",
+    "./auth-config": "./auth-config.mjs",
     "./theme.css": "./theme.css"
   },
-  "files": ["auth.mjs", "shell.mjs", "index.mjs", "theme.css", "LICENSE", "README.md"],
+  "files": ["auth.mjs", "auth-config.mjs", "oidc.mjs", "shell.mjs", "index.mjs", "theme.css", "LICENSE", "README.md"],
   "scripts": { "test": "node --test tests/*.test.mjs" },
-  "keywords": ["agentic-web", "shell", "navbar", "mobile", "accessibility", "theme", "dependency-free"],
+  "keywords": ["agentic-web", "shell", "navbar", "mobile", "accessibility", "theme", "oidc", "pkce", "dependency-free"],
   "author": "Siddhant Kumar",
   "license": "Apache-2.0",
   "repository": { "type": "git", "url": "git+https://github.com/voxvow/voxvow.github.io.git", "directory": "packages/voxvow-shell" },

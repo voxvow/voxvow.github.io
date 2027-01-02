@@ -39,6 +39,8 @@ node tools/sync_providers_kit.mjs --check
 node tools/sync_convo_kit.mjs --check
 node tools/sync_assistant_page.mjs --check
 node tools/sync_pages.mjs --check
+node tools/check_package_files.mjs --self-test
+node tools/check_package_files.mjs
 
 PASS=$(grep -h '^ℹ pass' .dev/logs/gate-*-test.log | awk '{s+=$3} END{print s+0}')
 FAIL=$(grep -h '^ℹ fail' .dev/logs/gate-*-test.log | awk '{s+=$3} END{print s+0}')

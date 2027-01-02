@@ -1,7 +1,8 @@
-// App shell v5: sticky navbar, theme, landing hero or workspace header, real OIDC auth.
-// v5: data-shell-auth="off" disables ONLY the local demo module; real sign-in is gated by
-// auth-config (authEnabled). Explicit hiding uses data-shell-hide-auth="on".
-// The fake demo dialog is removed entirely. Additive: never moves runtime DOM.
+// App shell: sticky navbar, theme, landing hero or workspace header, real OIDC auth.
+// data-shell-auth="off" disables ONLY the local demo module; real sign-in is gated by
+// the auth config. Explicit hiding uses data-shell-hide-auth="on".
+// Consumers can pass their own authConfig; sites pass nothing and use auth-config.mjs.
+// Additive: never moves runtime DOM.
 import { createOidc } from './oidc.mjs';
 import authConfig from './auth-config.mjs';
 const norm=p=>{ const s=String(p||'').split('#')[0].split('?')[0]; return s.length>1 ? s.replace(/\/+$/,'') : '/'; };
@@ -62,7 +63,7 @@ function el(doc, tag, attrs={}, ...kids){
   for (const kid of kids) if (kid!=null) n.append(kid);
   return n;
 }
-export function mountShell(root, { doc=globalThis.document, win=globalThis.window } = {}){
+export function mountShell(root, { doc=globalThis.document, win=globalThis.window, authConfig:configOverride } = {}){
   if (!root || !doc || root.dataset.vvShellMounted) return null;
   root.dataset.vvShellMounted='1';
   if (!doc.getElementById('vv-shell-style')){
@@ -76,13 +77,12 @@ export function mountShell(root, { doc=globalThis.document, win=globalThis.windo
       doc.head.append(link);
     }catch{}
   }
-  // "off" disables the local prototyping accounts only; real auth is governed by auth-config.
   const hideAuth  = root.dataset.shellHideAuth==='on';
   const workspace = root.dataset.shellWorkspace==='on';
   const heroOn    = root.dataset.shellHero!=='off' && !workspace;
   const assistantHref = root.dataset.assistantHref || '/assistant/';
   const activePath = win?.location?.pathname || '';
-  const oidc = createOidc({ config: authConfig, win });
+  const oidc = createOidc({ config: configOverride || authConfig, win });
   const authEnabled = oidc.enabled;
   const nav = el(doc,'header',{ class:'vv-nav', role:'banner' });
   const links = el(doc,'nav',{ class:'vv-links', 'aria-label':'Primary' });
