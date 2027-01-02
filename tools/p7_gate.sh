@@ -34,6 +34,7 @@ node --test "packages/voxvow-voice/tests/*.test.mjs"     2>&1 | tee .dev/logs/ga
 node --test "packages/voxvow-providers/tests/*.test.mjs" 2>&1 | tee .dev/logs/gate-providers-test.log
 node --test "packages/voxvow-shell/tests/*.test.mjs"     2>&1 | tee .dev/logs/gate-shell-test.log
 node --test "packages/voxvow-convo/tests/*.test.mjs"     2>&1 | tee .dev/logs/gate-convo-test.log
+node --test "api/tests/*.test.mjs" 2>&1 | tee .dev/logs/gate-api-test.log
 
 node tools/sync_providers_kit.mjs --check
 node tools/sync_convo_kit.mjs --check
