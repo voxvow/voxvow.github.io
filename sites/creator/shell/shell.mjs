@@ -1,22 +1,28 @@
-// App shell: sticky navbar, theme, landing hero or workspace header, real OIDC auth.
-// data-shell-auth="off" disables ONLY the local demo module; real sign-in is gated by
-// the auth config. Explicit hiding uses data-shell-hide-auth="on".
-// Consumers can pass their own authConfig; sites pass nothing and use auth-config.mjs.
-// Additive: never moves runtime DOM.
+// App shell v6: product navigation. Two modes:
+//   landing — marketing page: minimal links + Sign in/Register on the right
+//   app     — signed-in workspace: Home, Assistant, Services, Account
+// The developer console is NEVER linked publicly; it is reachable only by direct URL
+// and is not deployed. Brand desk is opt-in via extraLinks (technical showcase).
+// Real sign-in appears only when an identity provider is configured — never faked.
 import { createOidc } from './oidc.mjs';
 import authConfig from './auth-config.mjs';
 const norm=p=>{ const s=String(p||'').split('#')[0].split('?')[0]; return s.length>1 ? s.replace(/\/+$/,'') : '/'; };
-export function navModel(authed, { assistantHref='/assistant/', authOff=false, activePath='', authEnabled=true } = {}){
-  const base=[
-    { label:'Home', href:'/' },
-    ...(assistantHref ? [{ label:'Assistant', href:assistantHref }] : []),
-    { label:'Services', href:'/services/' },
-    { label:'Brand desk', href:'/brand/' },
-    { label:'Dev console', href:'/dev/' },
-  ];
+export function navModel(authed, {
+  mode='app', assistantHref='/assistant/', authOff=false, activePath='',
+  authEnabled=true, extraLinks=[], aboutHref='',
+} = {}){
+  const base = mode==='landing'
+    ? (aboutHref ? [{ label:'About', href:aboutHref }] : [])
+    : [
+        { label:'Home', href:'/' },
+        ...(assistantHref ? [{ label:'Assistant', href:assistantHref }] : []),
+        { label:'Services', href:'/services/' },
+        { label:'Account', href:'/account/' },
+        ...extraLinks,
+      ];
   const links=base.map(l=>({ ...l, current: !!activePath && norm(l.href)===norm(activePath) }));
   const actions = (authOff || !authEnabled) ? []
-    : authed ? [{ label:'Account', href:'/account/' }, { label:'Sign out', action:'logout' }]
+    : authed ? [{ label:'Sign out', action:'logout' }]
              : [{ label:'Sign in', action:'signin' }, { label:'Register', action:'signup', primary:true }];
   return { links, actions };
 }
@@ -32,8 +38,6 @@ const CSS = `
 .vv-actions{display:flex;gap:.25rem;align-items:center;margin-left:auto}
 .vv-actions .vv-primary{background:#4f46e5;color:#fff}
 .vv-user{color:#a5b4fc;padding:0 .5rem;max-width:14rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.vv-account-link{min-height:44px;display:inline-flex;align-items:center;padding:0 .75rem;border-radius:.5rem;color:#e2e8f0;text-decoration:none}
-.vv-account-link:hover{background:rgba(148,163,184,.18)}
 .vv-burger{display:none}
 .vv-hero{padding:3rem 1rem 2rem;text-align:center;background:linear-gradient(180deg,#0f172a,#1e293b);color:#e2e8f0}
 .vv-hero h1{font-size:clamp(1.6rem,4vw,2.6rem);margin:.25rem 0;color:#fff}
@@ -79,8 +83,10 @@ export function mountShell(root, { doc=globalThis.document, win=globalThis.windo
   }
   const hideAuth  = root.dataset.shellHideAuth==='on';
   const workspace = root.dataset.shellWorkspace==='on';
-  const heroOn    = root.dataset.shellHero!=='off' && !workspace;
+  const mode      = root.dataset.shellMode==='landing' ? 'landing' : 'app';
+  const heroOn    = root.dataset.shellHero!=='off' && !workspace && mode!=='landing';
   const assistantHref = root.dataset.assistantHref || '/assistant/';
+  const aboutHref = root.dataset.aboutHref || '';
   const activePath = win?.location?.pathname || '';
   const oidc = createOidc({ config: configOverride || authConfig, win });
   const authEnabled = oidc.enabled;
@@ -93,7 +99,7 @@ export function mountShell(root, { doc=globalThis.document, win=globalThis.windo
   nav.append(el(doc,'a',{ class:'vv-brand', href:'/', text:'VoxVow' }), burger, links, actions);
   function render(){
     const user = authEnabled ? oidc.currentUser() : null;
-    const model = navModel(!!user, { assistantHref, authOff:hideAuth, activePath, authEnabled });
+    const model = navModel(!!user, { mode, assistantHref, aboutHref, authOff:hideAuth, activePath, authEnabled });
     links.textContent='';
     for (const l of model.links){
       const a=el(doc,'a',{ href:l.href, text:l.label,
@@ -104,7 +110,6 @@ export function mountShell(root, { doc=globalThis.document, win=globalThis.windo
     actions.textContent='';
     if (user) actions.append(el(doc,'span',{ class:'vv-user', text:user.name||String(user) }));
     for (const a of model.actions){
-      if (a.href){ actions.append(el(doc,'a',{ class:'vv-account-link', href:a.href, text:a.label })); continue; }
       const b=el(doc,'button',{ type:'button', class:a.primary?'vv-primary':'', text:a.label,
         onclick:async ()=>{
           if (a.action==='logout'){ oidc.signOut(); return; }
@@ -122,7 +127,6 @@ export function mountShell(root, { doc=globalThis.document, win=globalThis.windo
       el(doc,'p',{ text:'Speak or type in English or Hindi. Agents discover, negotiate and book — on your own key, only with your consent. Interrupt anytime; bookings always need your Confirm.' })));
   } else if (heroOn){
     root.append(el(doc,'section',{ class:'vv-hero', id:'top' },
-      el(doc,'p',{ text:'Open agentic web · MVP Profile 0.3' }),
       el(doc,'h1',{ text:'Speak. Agents book it for you.' }),
       el(doc,'p',{ text:'Voice-first, multilingual agents that discover, negotiate and book across websites — in your browser, on your own key, only with your consent.' }),
       el(doc,'div',{ class:'vv-cta' },

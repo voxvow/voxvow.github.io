@@ -38,10 +38,6 @@ jobs:
             mkdir -p dist/assistant
             cp -R sites/assistant/. dist/assistant/
           fi
-          if [ -f sites/dev/index.html ]; then
-            mkdir -p dist/dev
-            cp -R sites/dev/. dist/dev/
-          fi
           if [ -f sites/brand/index.html ]; then
             mkdir -p dist/brand
             cp -R sites/brand/. dist/brand/

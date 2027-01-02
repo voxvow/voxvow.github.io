@@ -66,40 +66,44 @@ test('forget removes user and session', async () => {
   assert.equal(a.currentUser(),null);
   await assert.rejects(a.login('demo_user','voxvow12345'), e=>e.code==='bad-credentials');
 });
-test('signed-out nav offers Sign in and Register, never Sign out', () => {
-  const m=navModel(false);
+test('app nav never links the developer console', () => {
+  for (const authed of [false,true]) {
+    const labels=navModel(authed).links.map(l=>l.label);
+    assert.ok(!labels.includes('Dev console'), 'Dev console must not be publicly linked');
+    assert.ok(!navModel(authed).links.some(l=>l.href==='/dev/'));
+  }
+});
+test('app nav offers the product pages', () => {
+  const hrefs=navModel(true).links.map(l=>l.href);
+  for (const h of ['/','/assistant/','/services/','/account/']) assert.ok(hrefs.includes(h), h);
+});
+test('brand desk is opt-in, not default', () => {
+  assert.ok(!navModel(true).links.some(l=>l.href==='/brand/'));
+  assert.ok(navModel(true,{ extraLinks:[{ label:'Brand desk', href:'/brand/' }] }).links.some(l=>l.href==='/brand/'));
+});
+test('landing nav is minimal and puts auth on the right', () => {
+  const m=navModel(false,{ mode:'landing', aboutHref:'/about/' });
+  assert.deepEqual(m.links.map(l=>l.href), ['/about/']);
   assert.deepEqual(m.actions.map(a=>a.label), ['Sign in','Register']);
   assert.equal(m.actions.find(a=>a.action==='signup').primary, true);
 });
-test('signed-in nav offers Account link and Sign out', () => {
-  const m=navModel(true);
-  assert.deepEqual(m.actions.map(a=>a.label), ['Account','Sign out']);
-  assert.equal(m.actions[0].href, '/account/');
-  assert.ok(m.links.length>=4);
+test('landing nav without an about page shows no links', () => {
+  assert.equal(navModel(false,{ mode:'landing' }).links.length, 0);
+});
+test('signed-in nav shows Sign out, never Sign in', () => {
+  assert.deepEqual(navModel(true).actions.map(a=>a.label), ['Sign out']);
 });
 test('nav links are root-absolute so subpages do not 404', () => {
-  const hrefs=navModel(false).links.map(l=>l.href);
-  assert.ok(hrefs.includes('/')); assert.ok(hrefs.includes('/brand/')); assert.ok(hrefs.includes('/dev/'));
-  assert.ok(!hrefs.includes('brand/')); assert.ok(!hrefs.includes('dev/'));
-});
-test('Assistant is a separate page by default, not an in-page anchor', () => {
-  const hrefs=navModel(false).links.map(l=>l.href);
-  assert.ok(hrefs.includes('/assistant/'));
-  assert.ok(!hrefs.includes('#assistant'));
-});
-test('Services is its own page in the nav', () => {
-  assert.ok(navModel(false).links.some(l=>l.label==='Services' && l.href==='/services/'));
+  for (const l of navModel(false).links) assert.ok(l.href.startsWith('/'), l.href);
 });
 test('assistantHref can be overridden or removed', () => {
-  assert.ok(navModel(true,{ assistantHref:'/#assistant' }).links.some(l=>l.href==='/#assistant'));
+  assert.ok(navModel(true,{ assistantHref:'/chat/' }).links.some(l=>l.href==='/chat/'));
   assert.ok(!navModel(true,{ assistantHref:'' }).links.some(l=>l.label==='Assistant'));
 });
 test('activePath marks exactly one current link, ignoring trailing slash and hash', () => {
-  const m=navModel(false,{ activePath:'/assistant' });
-  const cur=m.links.filter(l=>l.current);
-  assert.equal(cur.length,1); assert.equal(cur[0].label,'Assistant');
+  const cur=navModel(false,{ activePath:'/services' }).links.filter(l=>l.current);
+  assert.equal(cur.length,1); assert.equal(cur[0].label,'Services');
   assert.equal(navModel(false,{ activePath:'/' }).links.filter(l=>l.current)[0].label,'Home');
-  assert.equal(navModel(false,{ activePath:'/brand/#x' }).links.filter(l=>l.current)[0].label,'Brand desk');
   assert.equal(navModel(false).links.filter(l=>l.current).length,0);
 });
 test('no auth UI when the provider is not configured (never fake auth)', () => {
